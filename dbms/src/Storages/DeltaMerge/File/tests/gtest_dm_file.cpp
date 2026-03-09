@@ -31,6 +31,7 @@
 #include <Storages/DeltaMerge/tests/DMTestEnv.h>
 #include <Storages/FormatVersion.h>
 #include <Storages/PathPool.h>
+#include <Storages/Remote/RemotePath.h>
 #include <Storages/S3/S3Common.h>
 #include <TestUtils/FunctionTestUtils.h>
 #include <TestUtils/InputStreamTestUtils.h>
@@ -280,6 +281,44 @@ void DMFileMetaV2Test::checkColumnStats(const DMFilePtr & dmfile1, const DMFileP
         }
     }
 }
+
+TEST_F(DMFileMetaV2Test, SwitchToRemoteSchemeAware)
+try
+{
+    auto cols = DMTestEnv::getDefaultColumns(DMTestEnv::PkType::HiddenTiDBRowID, /*add_nullable*/ true);
+
+    {
+        Block block = DMTestEnv::prepareSimpleWriteBlockWithNullable(0, 1);
+        DMFileBlockOutputStream::BlockProperty block_property;
+        block_property.effective_num_rows = 1;
+        block_property.gc_hint_version = 1;
+        block_property.deleted_rows = 0;
+        auto stream = std::make_shared<DMFileBlockOutputStream>(dbContext(), dm_file, *cols);
+        stream->writePrefix();
+        stream->write(block, block_property);
+        stream->writeSuffix();
+    }
+
+    const auto local_path = dm_file->path();
+    ASSERT_TRUE(std::filesystem::exists(local_path));
+
+    const S3::DMFileOID oid{
+        .store_id = 123,
+        .keyspace_id = NullspaceID,
+        .table_id = 456,
+        .file_id = dm_file->fileId(),
+    };
+
+    dm_file->switchToRemote(RemoteScheme::AzureBlob, oid);
+
+    const auto key = S3::S3Filename::fromTableID(oid.store_id, oid.keyspace_id, oid.table_id).toFullKey();
+    const auto expected_parent_path = formatRemotePath(RemoteScheme::AzureBlob, key);
+    ASSERT_EQ(dm_file->parentPath(), expected_parent_path);
+    ASSERT_EQ(dm_file->path(), getPathByStatus(expected_parent_path, dm_file->fileId(), DMFileStatus::READABLE));
+
+    ASSERT_FALSE(std::filesystem::exists(local_path));
+}
+CATCH
 
 // test tiny data into v3, and read it
 // check all data is in 0.merged and meta

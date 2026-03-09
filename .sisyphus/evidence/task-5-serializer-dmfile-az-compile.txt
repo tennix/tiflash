@@ -1,0 +1,85 @@
+[0/2] Re-checking globbed directories...
+[1/5] Building CXX object dbms/src/Storages/DeltaMerge/CMakeFiles/delta_merge.dir/File/DMFile.cpp.o
+[2/5] Building CXX object dbms/src/Storages/DeltaMerge/CMakeFiles/delta_merge.dir/Remote/Serializer.cpp.o
+[3/5] Linking CXX static library dbms/src/Storages/DeltaMerge/libdelta_merged.a
+[4/5] Linking CXX executable dbms/gtests_dbms
+ld: warning: ignoring duplicate libraries: 'dbms/libdbmsd.a', 'dbms/src/Flash/libflash_serviced.a', 'dbms/src/Storages/KVStore/libkvstored.a', 'dbms/src/Storages/Page/libpaged.a'
+[2026/03/06 14:36:50.950 +08:00] [INFO] [LocalIndexerScheduler.cpp:62] ["Initialized LocalIndexerScheduler, pool_size=1, memory_limit_mb=0.0"] [thread_id=1]
+[2026/03/06 14:36:50.950 +08:00] [INFO] [BackgroundProcessingPool.cpp:98] ["Create BackgroundProcessingPool, prefix=bg- n_threads=2"] [thread_id=1]
+[2026/03/06 14:36:50.950 +08:00] [INFO] [BackgroundProcessingPool.cpp:98] ["Create BackgroundProcessingPool, prefix=bg-block- n_threads=2"] [thread_id=1]
+[2026/03/06 14:36:50.952 +08:00] [INFO] [PathCapacityMetrics.cpp:94] ["Init capacity [path=/Users/tennix/Code/pingcap/tiflash-azure-blob/tmp/] [capacity=0.00 B]"] [thread_id=1]
+[2026/03/06 14:36:50.952 +08:00] [INFO] [PageStorageImpl.cpp:54] ["PageStorageImpl start. Config{ PageStorageConfig {blob_file_limit_size: 268435456, blob_spacemap_type: 2, blob_heavy_gc_valid_rate: 0.500, blob_heavy_gc_valid_rate_raft_data: 0.050, blob_block_alignment_bytes: 0, wal_roll_size: 2097152, wal_max_persisted_log_files: 4} }"] [source=__global__.log] [thread_id=1]
+[2026/03/06 14:36:50.952 +08:00] [INFO] [PageStorageImpl.cpp:54] ["PageStorageImpl start. Config{ PageStorageConfig {blob_file_limit_size: 268435456, blob_spacemap_type: 2, blob_heavy_gc_valid_rate: 0.500, blob_heavy_gc_valid_rate_raft_data: 0.050, blob_block_alignment_bytes: 0, wal_roll_size: 2097152, wal_max_persisted_log_files: 4} }"] [source=__global__.data] [thread_id=1]
+[2026/03/06 14:36:50.952 +08:00] [INFO] [PageStorageImpl.cpp:54] ["PageStorageImpl start. Config{ PageStorageConfig {blob_file_limit_size: 268435456, blob_spacemap_type: 2, blob_heavy_gc_valid_rate: 0.500, blob_heavy_gc_valid_rate_raft_data: 0.050, blob_block_alignment_bytes: 0, wal_roll_size: 2097152, wal_max_persisted_log_files: 4} }"] [source=__global__.meta] [thread_id=1]
+[2026/03/06 14:36:50.953 +08:00] [INFO] [BlobStore.cpp:130] ["Ignore not blob file, dir=/Users/tennix/Code/pingcap/tiflash-azure-blob/tmp/page/log file=wal err_msg="] [source=__global__.log] [thread_id=1]
+[2026/03/06 14:36:50.953 +08:00] [INFO] [PageDirectoryFactory.cpp:68] ["PageDirectory restored, max_page_id=0 max_applied_ver=0"] [source=__global__.log] [thread_id=1]
+[2026/03/06 14:36:50.953 +08:00] [INFO] [BlobStore.cpp:130] ["Ignore not blob file, dir=/Users/tennix/Code/pingcap/tiflash-azure-blob/tmp/page/data file=wal err_msg="] [source=__global__.data] [thread_id=1]
+[2026/03/06 14:36:50.953 +08:00] [INFO] [PageDirectoryFactory.cpp:68] ["PageDirectory restored, max_page_id=0 max_applied_ver=0"] [source=__global__.data] [thread_id=1]
+[2026/03/06 14:36:50.953 +08:00] [INFO] [BlobStore.cpp:130] ["Ignore not blob file, dir=/Users/tennix/Code/pingcap/tiflash-azure-blob/tmp/page/meta file=wal err_msg="] [source=__global__.meta] [thread_id=1]
+[2026/03/06 14:36:50.953 +08:00] [INFO] [PageDirectoryFactory.cpp:68] ["PageDirectory restored, max_page_id=0 max_applied_ver=0"] [source=__global__.meta] [thread_id=1]
+[2026/03/06 14:36:50.953 +08:00] [INFO] [TiFlashTestEnv.cpp:164] ["Storage mode : 2"] [thread_id=1]
+[2026/03/06 14:36:50.954 +08:00] [INFO] [KVStore.cpp:65] ["KVStore inited, eager_raft_log_gc_enabled=false"] [thread_id=1]
+[2026/03/06 14:36:50.954 +08:00] [INFO] [MinTSOScheduler.cpp:73] ["thread_hard_limit is 10000, thread_soft_limit is 5000, and active_set_soft_limit is 24 in MinTSOScheduler."] [thread_id=1]
+[2026/03/06 14:36:50.954 +08:00] [INFO] [PageStorageImpl.cpp:54] ["PageStorageImpl start. Config{ PageStorageConfig {blob_file_limit_size: 268435456, blob_spacemap_type: 2, blob_heavy_gc_valid_rate: 0.500, blob_heavy_gc_valid_rate_raft_data: 0.050, blob_block_alignment_bytes: 0, wal_roll_size: 2097152, wal_max_persisted_log_files: 4} }"] [source=RegionPersister] [thread_id=1]
+[2026/03/06 14:36:50.954 +08:00] [INFO] [BlobStore.cpp:130] ["Ignore not blob file, dir=/Users/tennix/Code/pingcap/tiflash-azure-blob/tmp/page/kvstore file=wal err_msg="] [source=RegionPersister] [thread_id=1]
+[2026/03/06 14:36:50.955 +08:00] [INFO] [PageDirectoryFactory.cpp:68] ["PageDirectory restored, max_page_id=0 max_applied_ver=0"] [source=RegionPersister] [thread_id=1]
+[2026/03/06 14:36:50.955 +08:00] [INFO] [RegionPersister.cpp:381] ["RegionPersister running. Current Run Mode is ONLY_V3"] [thread_id=1]
+[2026/03/06 14:36:50.955 +08:00] [INFO] [RegionPersister.cpp:450] ["Restore regions done, total=0"] [thread_id=1]
+[2026/03/06 14:36:50.955 +08:00] [INFO] [RegionTable.cpp:119] ["RegionTable restore start"] [thread_id=1]
+[2026/03/06 14:36:50.955 +08:00] [INFO] [RegionTable.cpp:124] ["RegionTable restore end, n_tables=0"] [thread_id=1]
+[2026/03/06 14:36:50.955 +08:00] [WARN] [CPU.cpp:120] ["Cannot recognize the CPU NUMA infomation, use the CPU as 'one numa node'"] [thread_id=1]
+[2026/03/06 14:36:50.955 +08:00] [INFO] [SegmentReader.cpp:150] ["Create start, thread_count=4 cpus=[]"] [thread_id=1]
+[2026/03/06 14:36:50.955 +08:00] [INFO] [SegmentReader.cpp:155] ["Create end, thread_count=4 cpus=[]"] [thread_id=1]
+[2026/03/06 14:36:50.955 +08:00] [INFO] [SegmentReader.cpp:205] ["SegmentReaderPoolManager inited, logical_cpu_cores=4 read_thread_count_scale=1 numa_nodes=[[]] number_of_readers=4"] [thread_id=1]
+[2026/03/06 14:36:50.955 +08:00] [DEBUG] [S3Common.cpp:309] ["Aws::InitAPI start"] [thread_id=1]
+[2026/03/06 14:36:50.989 +08:00] [TRACE] [S3Common.cpp:146] ["tag=ClientConfiguration message=Request Compression enabled"] [source=AWSClient] [thread_id=1]
+[2026/03/06 14:36:50.989 +08:00] [TRACE] [S3Common.cpp:146] ["tag=ClientConfiguration message=ClientConfiguration will use MinReqCompression: 10240"] [source=AWSClient] [thread_id=1]
+[2026/03/06 14:36:50.989 +08:00] [TRACE] [S3Common.cpp:146] ["tag=ClientConfiguration message=ClientConfiguration will use SDK Auto Resolved profile: [default] if not specified by users."] [source=AWSClient] [thread_id=1]
+[2026/03/06 14:36:50.989 +08:00] [INFO] [S3Common.cpp:146] ["tag=ClientConfiguration message=Retry Strategy will use the default max attempts."] [source=AWSClient] [thread_id=1]
+Note: Google Test filter = *RemotePath*
+[==========] Running 7 tests from 1 test case.
+[----------] Global test environment set-up.
+[----------] 7 tests from RemotePathTest
+[ RUN      ] RemotePathTest.ParseS3AndAz
+[       OK ] RemotePathTest.ParseS3AndAz (0 ms)
+[ RUN      ] RemotePathTest.RejectsUnsupportedSchemes
+[       OK ] RemotePathTest.RejectsUnsupportedSchemes (0 ms)
+[ RUN      ] RemotePathTest.IsRemotePath
+[       OK ] RemotePathTest.IsRemotePath (0 ms)
+[ RUN      ] RemotePathTest.ParseStripsExactlyOneLeadingSlash
+[       OK ] RemotePathTest.ParseStripsExactlyOneLeadingSlash (0 ms)
+[ RUN      ] RemotePathTest.ParsePreservesSpacesAndEmptyKey
+[       OK ] RemotePathTest.ParsePreservesSpacesAndEmptyKey (0 ms)
+[ RUN      ] RemotePathTest.FormatDoesNotCreateQuadrupleSlashes
+[       OK ] RemotePathTest.FormatDoesNotCreateQuadrupleSlashes (0 ms)
+[ RUN      ] RemotePathTest.RoundTripCanonicalInputs
+[       OK ] RemotePathTest.RoundTripCanonicalInputs (0 ms)
+[----------] 7 tests from RemotePathTest (0 ms total)
+
+[----------] Global test environment tear-down
+[==========] 7 tests from 1 test case ran. (1 ms total)
+[  PASSED  ] 7 tests.
+[2026/03/06 14:36:51.150 +08:00] [INFO] [SegmentReader.cpp:61] ["Pop fail, stop=true"] [thread_id=2]
+[2026/03/06 14:36:51.150 +08:00] [INFO] [SegmentReader.cpp:61] ["Pop fail, stop=true"] [thread_id=4]
+[2026/03/06 14:36:51.150 +08:00] [INFO] [SegmentReader.cpp:61] ["Pop fail, stop=true"] [thread_id=3]
+[2026/03/06 14:36:51.150 +08:00] [INFO] [SegmentReader.cpp:61] ["Pop fail, stop=true"] [thread_id=5]
+[2026/03/06 14:36:51.150 +08:00] [DEBUG] [SegmentReader.cpp:46] [Stopped] [thread_id=1]
+[2026/03/06 14:36:51.150 +08:00] [DEBUG] [SegmentReader.cpp:46] [Stopped] [thread_id=1]
+[2026/03/06 14:36:51.150 +08:00] [DEBUG] [SegmentReader.cpp:46] [Stopped] [thread_id=1]
+[2026/03/06 14:36:51.150 +08:00] [DEBUG] [SegmentReader.cpp:46] [Stopped] [thread_id=1]
+[2026/03/06 14:36:51.150 +08:00] [INFO] [LocalIndexerScheduler.cpp:70] ["LocalIndexerScheduler is shutting down. Waiting scheduler and tasks to finish..."] [thread_id=1]
+[2026/03/06 14:36:51.150 +08:00] [INFO] [LocalIndexerScheduler.cpp:85] ["LocalIndexerScheduler is shutdown."] [thread_id=1]
+[2026/03/06 14:36:51.150 +08:00] [INFO] [TMTContext.cpp:275] ["TMTContext shutting down"] [thread_id=1]
+[2026/03/06 14:36:51.150 +08:00] [INFO] [TMTContext.cpp:310] ["TMTContext shutdown complete"] [thread_id=1]
+[2026/03/06 14:36:51.150 +08:00] [INFO] [JointThreadAllocInfo.cpp:194] ["Stop collecting thread alloc metrics"] [thread_id=1]
+[2026/03/06 14:36:51.150 +08:00] [INFO] [JointThreadAllocInfo.cpp:205] ["JointThreadInfoJeallocMap shutdown, wait thread alloc monitor join"] [thread_id=1]
+[2026/03/06 14:36:51.150 +08:00] [INFO] [TMTContext.cpp:315] ["TMTContext shutting down storage gc"] [thread_id=1]
+[2026/03/06 14:36:51.150 +08:00] [INFO] [TMTContext.cpp:321] ["TMTContext shutdown storage gc complete"] [thread_id=1]
+[2026/03/06 14:36:51.150 +08:00] [INFO] [LocalIndexerScheduler.cpp:94] ["LocalIndexerScheduler is destroyed"] [thread_id=1]
+[2026/03/06 14:36:51.150 +08:00] [INFO] [KVStore.cpp:427] ["Destroy KVStore"] [thread_id=1]
+[2026/03/06 14:36:51.150 +08:00] [INFO] [ReadIndex.cpp:395] ["KVStore shutdown, deleting read index worker"] [thread_id=1]
+[2026/03/06 14:36:51.150 +08:00] [INFO] [KVStore.cpp:429] ["Destroy KVStore Finished"] [thread_id=1]
+[2026/03/06 14:36:51.688 +08:00] [INFO] [JointThreadAllocInfo.cpp:194] ["Stop collecting thread alloc metrics"] [thread_id=1]
+ dbms/src/Storages/DeltaMerge/File/DMFile.cpp       | 8 +++++---
+ dbms/src/Storages/DeltaMerge/Remote/Serializer.cpp | 3 ++-
+ 2 files changed, 7 insertions(+), 4 deletions(-)

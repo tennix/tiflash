@@ -22,8 +22,9 @@
 #include <Debug/MockStorage.h>
 #include <Flash/BatchCoprocessorHandler.h>
 #include <Flash/Coprocessor/DAGContext.h>
+#include <Flash/Disaggregated/DisaggConfigFiller.h>
 #include <Flash/Coprocessor/RequestUtils.h>
-#include <Flash/Disaggregated/S3LockService.h>
+#include <Flash/Disaggregated/RemoteLockService.h>
 #include <Flash/Disaggregated/WNEstablishDisaggTaskHandler.h>
 #include <Flash/Disaggregated/WNFetchPagesStreamWriter.h>
 #include <Flash/EstablishCall.h>
@@ -47,6 +48,9 @@
 #include <Storages/KVStore/Read/LockException.h>
 #include <Storages/KVStore/Read/RegionException.h>
 #include <Storages/KVStore/TMTContext.h>
+#include <Storages/Remote/AzureRemoteObjectStore.h>
+#include <Storages/Remote/S3RemoteObjectStore.h>
+#include <Storages/AzureBlob/AzureClientFactory.h>
 #include <Storages/S3/S3Common.h>
 #include <common/logger_useful.h>
 #include <grpcpp/server_builder.h>
@@ -107,9 +111,23 @@ void FlashService::init(Context & context_)
         context->getGlobalContext(),
         context->getGlobalContext().getSettingsRef());
 
-    // Only when the s3 storage is enabled on write node, provide the lock service interfaces
-    if (!context->getSharedContextDisagg()->isDisaggregatedComputeMode() && S3::ClientFactory::instance().isEnabled())
-        s3_lock_service = std::make_unique<S3::S3LockService>(*context);
+    if (!context->getSharedContextDisagg()->isDisaggregatedComputeMode())
+    {
+        if (Azure::ClientFactory::instance().isEnabled())
+        {
+            remote_lock_service = std::make_unique<RemoteLockService>(
+                *context,
+                std::make_shared<AzureRemoteObjectStore>(),
+                RemoteScheme::AzureBlob);
+        }
+        else if (S3::ClientFactory::instance().isEnabled())
+        {
+            remote_lock_service = std::make_unique<RemoteLockService>(
+                *context,
+                std::make_shared<S3RemoteObjectStore>(),
+                RemoteScheme::S3);
+        }
+    }
 
     auto settings = context->getSettingsRef();
     enable_local_tunnel = settings.enable_local_tunnel;
@@ -889,13 +907,14 @@ grpc::Status FlashService::tryAddLock(
     const disaggregated::TryAddLockRequest * request,
     disaggregated::TryAddLockResponse * response)
 {
-    if (!s3_lock_service)
+    if (!remote_lock_service)
     {
         return grpc::Status(
             ::grpc::StatusCode::INTERNAL,
             fmt::format(
-                "can not handle tryAddLock, s3enabled={} compute_node={}",
+                "can not handle tryAddLock, s3enabled={} azureenabled={} compute_node={}",
                 S3::ClientFactory::instance().isEnabled(),
+                Azure::ClientFactory::instance().isEnabled(),
                 context->getSharedContextDisagg()->isDisaggregatedComputeMode()));
     }
 
@@ -904,7 +923,7 @@ grpc::Status FlashService::tryAddLock(
     if (!check_result.ok())
         return check_result;
 
-    return s3_lock_service->tryAddLock(request, response);
+    return remote_lock_service->tryAddLock(request, response);
 }
 
 grpc::Status FlashService::tryMarkDelete(
@@ -912,13 +931,14 @@ grpc::Status FlashService::tryMarkDelete(
     const disaggregated::TryMarkDeleteRequest * request,
     disaggregated::TryMarkDeleteResponse * response)
 {
-    if (!s3_lock_service)
+    if (!remote_lock_service)
     {
         return grpc::Status(
             ::grpc::StatusCode::INTERNAL,
             fmt::format(
-                "can not handle tryMarkDelete, s3enabled={} compute_node={}",
+                "can not handle tryMarkDelete, s3enabled={} azureenabled={} compute_node={}",
                 S3::ClientFactory::instance().isEnabled(),
+                Azure::ClientFactory::instance().isEnabled(),
                 context->getSharedContextDisagg()->isDisaggregatedComputeMode()));
     }
 
@@ -927,7 +947,7 @@ grpc::Status FlashService::tryMarkDelete(
     if (!check_result.ok())
         return check_result;
 
-    return s3_lock_service->tryMarkDelete(request, response);
+    return remote_lock_service->tryMarkDelete(request, response);
 }
 
 grpc::Status FlashService::EstablishDisaggTask(
@@ -1223,11 +1243,10 @@ grpc::Status FlashService::GetDisaggConfig(
     if (!check_result.ok())
         return check_result;
 
-    const auto local_s3config = S3::ClientFactory::instance().getConfigCopy();
-    auto * s3_config = response->mutable_s3_config();
-    s3_config->set_endpoint(local_s3config.endpoint);
-    s3_config->set_bucket(local_s3config.bucket);
-    s3_config->set_root(local_s3config.root);
+    TiFlashStorageConfig storage_config;
+    storage_config.s3_config = S3::ClientFactory::instance().getConfigCopy();
+    storage_config.azure_config = Azure::ClientFactory::instance().getConfigCopy();
+    fillGetDisaggConfigResponse(storage_config, response);
 
     return grpc::Status::OK;
 }

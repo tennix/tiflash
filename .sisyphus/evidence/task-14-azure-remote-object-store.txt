@@ -1,0 +1,8 @@
+Task 14 - AzureRemoteObjectStore
+
+Build:
+- cmake --preset dev (configure): OK
+- cmake --build --preset unit-tests --target gtests_dbms: OK
+
+Tests:
+- cmake-build-debug/dbms/gtests_dbms --gtest_filter='*AzureRemoteObjectStore*': OK (2 tests passed)

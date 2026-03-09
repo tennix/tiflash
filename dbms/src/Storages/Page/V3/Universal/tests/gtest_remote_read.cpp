@@ -75,9 +75,9 @@ public:
 
         ASSERT_TRUE(::DB::tests::TiFlashTestEnv::createBucketIfNotExist(*s3_client));
 
+        DB::tests::TiFlashTestEnv::enableS3Config();
         page_storage = UniversalPageStorage::create("write", delegator, config, file_provider);
         page_storage->restore();
-        DB::tests::TiFlashTestEnv::enableS3Config();
     }
 
     void reload() { page_storage = reopenWithConfig(config); }
@@ -113,7 +113,7 @@ public:
         auto * raw_ds_ptr = dynamic_cast<V3::CPWriteDataSourceBlobStore *>(source.get());
         if (!raw_ds_ptr)
             return nullptr;
-        return raw_ds_ptr->current_s3file_buf;
+        return raw_ds_ptr->current_remote_file_buf;
     }
 
 protected:

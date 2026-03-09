@@ -63,6 +63,16 @@ static String getNormalizedS3Root(String root)
     return root;
 }
 
+static String getNormalizedAzureRoot(String root)
+{
+    Poco::trimInPlace(root);
+    if (root.empty())
+        return "/";
+    if (root.back() != '/')
+        root += '/';
+    return root;
+}
+
 static std::string getCanonicalPath(std::string path, std::string_view hint = "path")
 {
     Poco::trimInPlace(path);
@@ -436,9 +446,26 @@ std::tuple<size_t, TiFlashStorageConfig> TiFlashStorageConfig::parseSettings(
         }
     }
 
-    if (config.has("storage.s3"))
+    const bool has_s3 = config.has("storage.s3");
+    const bool has_azure = config.has("storage.azure") || config.has("storage.azure_blob");
+    if (has_s3 && has_azure)
     {
+        throw Exception(
+            ErrorCodes::INVALID_CONFIG_PARAMETER,
+            "Both 'storage.s3' and 'storage.azure' are configured. These sections are mutually exclusive.");
+    }
+
+    if (has_s3)
         storage_config.s3_config.parse(config.getString("storage.s3"));
+
+    if (config.has("storage.azure"))
+    {
+        storage_config.azure_config.parse(config.getString("storage.azure"));
+    }
+    else if (config.has("storage.azure_blob"))
+    {
+        LOG_WARNING(log, "The configuration 'storage.azure_blob' is deprecated. Use 'storage.azure' instead.");
+        storage_config.azure_config.parse(config.getString("storage.azure_blob"));
     }
 
     if (config.has("storage.remote.cache"))
@@ -608,6 +635,88 @@ void StorageS3Config::parse(const String & content)
         secret_access_key.clear();
         read_s3_auth_info_from_config();
     }
+}
+
+void StorageAzureBlobConfig::parse(const String & content)
+{
+    std::istringstream ss(content);
+    cpptoml::parser p(ss);
+    auto table = p.parse();
+
+    readConfig(table, "endpoint", endpoint);
+    readConfig(table, "container", container);
+    readConfig(table, "root", root);
+    root = getNormalizedAzureRoot(root);
+    readConfig(table, "auth", auth);
+    readConfig(table, "sas_token", sas_token);
+    readConfig(table, "azure_api_version", azure_api_version);
+
+    Poco::trimInPlace(auth);
+    Poco::trimInPlace(sas_token);
+    Poco::trimInPlace(azure_api_version);
+    if (auth.empty())
+        auth = "managed_identity";
+    if (azure_api_version.empty())
+        azure_api_version = "2025-01-05";
+
+    readConfig(table, "max_connections", max_connections);
+    RUNTIME_CHECK(max_connections > 0);
+    readConfig(table, "connection_timeout_ms", connection_timeout_ms);
+    RUNTIME_CHECK(connection_timeout_ms > 0);
+    readConfig(table, "request_timeout_ms", request_timeout_ms);
+    RUNTIME_CHECK(request_timeout_ms > 0);
+}
+
+String StorageAzureBlobConfig::toString() const
+{
+    return fmt::format(
+        "StorageAzureBlobConfig{{endpoint={} container={} root={} auth={} sas_token_size={} azure_api_version={} "
+        "max_connections={} connection_timeout_ms={} request_timeout_ms={}}}",
+        endpoint,
+        container,
+        root,
+        auth,
+        sas_token.size(),
+        azure_api_version,
+        max_connections,
+        connection_timeout_ms,
+        request_timeout_ms);
+}
+
+void StorageAzureBlobConfig::enable(bool check_requirements, const LoggerPtr & log)
+{
+    is_enabled = true;
+    LOG_INFO(log, "enable with {}", toString());
+
+    if (check_requirements)
+    {
+        if (endpoint.empty() || container.empty() || root.empty() || azure_api_version.empty())
+        {
+            const auto * msg = "'storage.azure.endpoint', 'storage.azure.container', 'storage.azure.root' and "
+                              "'storage.azure.azure_api_version' must be set when Azure Blob is enabled!";
+            LOG_WARNING(log, msg);
+            throw Exception(ErrorCodes::INVALID_CONFIG_PARAMETER, msg);
+        }
+
+        if (auth != "managed_identity" && auth != "sas")
+        {
+            const auto * msg = "'storage.azure.auth' must be either 'managed_identity' (default) or 'sas'";
+            LOG_WARNING(log, msg);
+            throw Exception(ErrorCodes::INVALID_CONFIG_PARAMETER, msg);
+        }
+
+        if (auth == "sas" && sas_token.empty())
+        {
+            const auto * msg = "'storage.azure.sas_token' must be set when 'storage.azure.auth' is 'sas'";
+            LOG_WARNING(log, msg);
+            throw Exception(ErrorCodes::INVALID_CONFIG_PARAMETER, msg);
+        }
+    }
+}
+
+bool StorageAzureBlobConfig::isAzureEnabled() const
+{
+    return is_enabled;
 }
 
 String StorageS3Config::toString() const

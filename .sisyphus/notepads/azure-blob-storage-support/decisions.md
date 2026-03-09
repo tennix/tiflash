@@ -1,0 +1,2 @@
+- Continue recording task-11 verification evidence despite incomplete build artifacts, so failures/blockers remain explicit in `.sisyphus/evidence/task-11-azure-blob-client.txt` and `.sisyphus/evidence/task-11-azure-blob-client-retry.txt`.
+- Treat missing `gtests_dbms` as an environment/build-progress blocker rather than a test logic failure in `gtest_azure_blob_client.cpp`.

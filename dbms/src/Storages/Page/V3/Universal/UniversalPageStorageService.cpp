@@ -27,6 +27,7 @@
 #include <Storages/KVStore/Types.h>
 #include <Storages/Page/V3/Universal/UniversalPageStorage.h>
 #include <Storages/Page/V3/Universal/UniversalPageStorageService.h>
+#include <Storages/AzureBlob/AzureClientFactory.h>
 #include <Storages/S3/S3Common.h>
 #include <Storages/S3/S3Filename.h>
 #include <aws/s3/S3Client.h>
@@ -58,7 +59,9 @@ UniversalPageStorageServicePtr UniversalPageStorageService::create(
 
     // Starts the checkpoint upload timer
     // for disagg tiflash write node
-    if (S3::ClientFactory::instance().isEnabled() && !context.getSharedContextDisagg()->isDisaggregatedComputeMode())
+    const bool remote_backend_enabled
+        = S3::ClientFactory::instance().isEnabled() || Azure::ClientFactory::instance().isEnabled();
+    if (remote_backend_enabled && !context.getSharedContextDisagg()->isDisaggregatedComputeMode())
     {
         service->removeAllLocalCheckpointFiles();
         // TODO: make this interval reloadable
@@ -215,10 +218,17 @@ bool UniversalPageStorageService::uploadCheckpointImpl(
         wi.set_version_git(store_info.git_hash());
         wi.set_start_at_ms(store_info.start_timestamp() * 1000); // TODO: Check whether * 1000 is correct..
         auto * ri = wi.mutable_remote_info();
-        ri->set_type_name("S3");
-        // ri->set_name(); this field is not used currently
-        auto client = S3::ClientFactory::instance().sharedTiFlashClient();
-        ri->set_root(client->root());
+        if (S3::ClientFactory::instance().isEnabled())
+        {
+            ri->set_type_name("S3");
+            auto client = S3::ClientFactory::instance().sharedTiFlashClient();
+            ri->set_root(client->root());
+        }
+        else if (Azure::ClientFactory::instance().isEnabled())
+        {
+            ri->set_type_name("AzureBlob");
+            ri->set_root(Azure::ClientFactory::instance().getConfigCopy().root);
+        }
     }
 
     // TODO: directly write into remote store. But take care of the order

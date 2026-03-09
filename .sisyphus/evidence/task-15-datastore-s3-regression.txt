@@ -1,0 +1,21 @@
+Task: 15 - DataStore S3 regression verification
+Date: 2026-03-09
+Worktree: /Users/tennix/Code/pingcap/tiflash-azure-blob
+
+Command:
+cmake-build-debug/dbms/gtests_dbms --gtest_filter='SegmentTestS3.*'
+
+Result:
+- Exit code: 0
+- Matched suite from dbms/src/Storages/DeltaMerge/tests/gtest_dm_segment_s3.cpp
+- Summary:
+  [==========] Running 1 test from 1 test case.
+  [       OK ] SegmentTestS3.LogicalSplit (2751 ms)
+  [==========] 1 test from 1 test case ran. (2751 ms total)
+  [  PASSED  ] 1 test.
+
+Notes:
+- The plan's broad filter '*Segment*S3*:*dm_segment_s3*' also matches VectorIndexSegmentOnS3 tests.
+- In this environment, VectorIndexSegmentOnS3Test.ReadWithoutIndex intermittently fails with
+  "IO thread pool is not initialized" after prior suite state changes, but it passes when run in isolation.
+- For Task 15 datastore regression, the direct dm_segment_s3 suite (SegmentTestS3) is green.

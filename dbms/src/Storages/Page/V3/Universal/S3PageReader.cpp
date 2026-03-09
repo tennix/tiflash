@@ -15,11 +15,13 @@
 #include <Common/Exception.h>
 #include <Core/Defines.h>
 #include <IO/Buffer/ReadBufferFromRandomAccessFile.h>
+#include <IO/FileProvider/EncryptionPath.h>
 #include <Storages/Page/V3/Universal/S3PageReader.h>
 #include <Storages/Page/V3/Universal/UniversalPageIdFormatImpl.h>
+#include <Storages/AzureBlob/AzureClientFactory.h>
+#include <Storages/Remote/RemotePath.h>
 #include <Storages/S3/S3Common.h>
 #include <Storages/S3/S3Filename.h>
-#include <Storages/S3/S3RandomAccessFile.h>
 
 namespace ProfileEvents
 {
@@ -32,12 +34,12 @@ extern const Event S3PageReaderRead;
 
 namespace DB::PS::V3
 {
-Page S3PageReader::read(const UniversalPageIdAndEntry & page_id_and_entry)
+Page RemotePageReader::read(const UniversalPageIdAndEntry & page_id_and_entry)
 {
-    return std::get<0>(readFromS3File(page_id_and_entry, nullptr, DBMS_DEFAULT_BUFFER_SIZE));
+    return std::get<0>(readFromRemoteFile(page_id_and_entry, nullptr, DBMS_DEFAULT_BUFFER_SIZE));
 }
 
-std::tuple<Page, ReadBufferFromRandomAccessFilePtr, S3PageReader::ReuseStat> S3PageReader::readFromS3File(
+std::tuple<Page, ReadBufferFromRandomAccessFilePtr, RemotePageReader::ReuseStat> RemotePageReader::readFromRemoteFile(
     const UniversalPageIdAndEntry & page_id_and_entry,
     ReadBufferFromRandomAccessFilePtr file_buf,
     size_t prefetch_size)
@@ -48,23 +50,49 @@ std::tuple<Page, ReadBufferFromRandomAccessFilePtr, S3PageReader::ReuseStat> S3P
     RUNTIME_CHECK(page_entry.checkpoint_info.has_value());
     const auto & location = page_entry.checkpoint_info.data_location;
     const auto & data_file_id = *location.data_file_id;
-    const auto remote_fname_view = S3::S3FilenameView::fromKey(data_file_id);
-    const auto remote_fname
-        = remote_fname_view.isLockFile() ? remote_fname_view.asDataFile().toFullKey() : data_file_id;
+
+    RemoteScheme scheme = RemoteScheme::S3;
+    String key_without_scheme;
+    if (auto remote = parseRemotePath(data_file_id); remote)
+    {
+        scheme = remote->scheme;
+        key_without_scheme = remote->key;
+    }
+    else
+    {
+        RUNTIME_CHECK_MSG(
+            data_file_id.find("://") == std::string::npos,
+            "Unsupported protocol in path {}",
+            data_file_id);
+
+        if (Azure::ClientFactory::instance().isEnabled())
+            scheme = RemoteScheme::AzureBlob;
+        else if (S3::ClientFactory::instance().isEnabled())
+            scheme = RemoteScheme::S3;
+        else
+            throw Exception(
+                "Neither Azure Blob nor S3 remote storage is enabled",
+                ErrorCodes::LOGICAL_ERROR);
+
+        key_without_scheme = data_file_id;
+    }
+
+    const auto remote_fname_view = S3::S3FilenameView::fromKey(key_without_scheme);
+    const auto data_key
+        = remote_fname_view.isLockFile() ? remote_fname_view.asDataFile().toFullKey() : key_without_scheme;
 
     ProfileEvents::increment(ProfileEvents::S3PageReaderRead, 1);
-    auto s3_client = S3::ClientFactory::instance().sharedTiFlashClient();
     ReadBufferFromRandomAccessFilePtr read_buff;
     ReuseStat unreused_reason = ReuseStat::Reused;
     if (file_buf == nullptr || file_buf->getPositionInFile() < 0
         || location.offset_in_file < static_cast<size_t>(file_buf->getPositionInFile())
         // note that S3RandomAccessFile will prepand the bucket name as prefix, we should
         // use "getInitialFileName" instead of "getFileName"
-        || remote_fname != file_buf->getInitialFileName())
+        || data_key != file_buf->getInitialFileName())
     {
         if (file_buf != nullptr)
         {
-            if (remote_fname != file_buf->getInitialFileName())
+            if (data_key != file_buf->getInitialFileName())
             {
                 unreused_reason = ReuseStat::NewFile;
                 ProfileEvents::increment(ProfileEvents::S3PageReaderNotReusedFileChangeFile, 1);
@@ -83,11 +111,14 @@ std::tuple<Page, ReadBufferFromRandomAccessFilePtr, S3PageReader::ReuseStat> S3P
         {
             unreused_reason = ReuseStat::BuffIsNull;
         }
-        S3::S3RandomAccessFilePtr s3_remote_file;
+        RandomAccessFilePtr remote_file;
         ProfileEvents::increment(ProfileEvents::S3PageReaderNotReusedFile, 1);
         if (remote_fname_view.isLockFile())
         {
-            s3_remote_file = std::make_shared<S3::S3RandomAccessFile>(s3_client, remote_fname, nullptr);
+            RUNTIME_CHECK(file_provider != nullptr);
+            remote_file = file_provider->newRandomAccessFile(
+                formatRemotePath(scheme, data_key),
+                EncryptionPath("", ""));
         }
         else
         {
@@ -98,10 +129,13 @@ std::tuple<Page, ReadBufferFromRandomAccessFilePtr, S3PageReader::ReuseStat> S3P
                 location.toDebugString());
 #else
             // In unit test, we directly read from `location.data_file_id` which want to just focus on read write logic
-            s3_remote_file = std::make_shared<S3::S3RandomAccessFile>(s3_client, remote_fname, nullptr);
+            RUNTIME_CHECK(file_provider != nullptr);
+            remote_file = file_provider->newRandomAccessFile(
+                formatRemotePath(scheme, data_key),
+                EncryptionPath("", ""));
 #endif
         }
-        read_buff = std::make_shared<ReadBufferFromRandomAccessFile>(s3_remote_file, prefetch_size);
+        read_buff = std::make_shared<ReadBufferFromRandomAccessFile>(remote_file, prefetch_size);
     }
     else
     {
@@ -120,7 +154,7 @@ std::tuple<Page, ReadBufferFromRandomAccessFilePtr, S3PageReader::ReuseStat> S3P
         auto seek_ret = read_buff->seek(location.offset_in_file, SEEK_SET);
         RUNTIME_CHECK_MSG(
             seek_ret >= 0,
-            "Failed to seek in S3 file, ret={} location={}",
+            "Failed to seek in remote file, ret={} location={}",
             seek_ret,
             location.toDebugString());
         // TODO: support checksum verification
@@ -129,7 +163,7 @@ std::tuple<Page, ReadBufferFromRandomAccessFilePtr, S3PageReader::ReuseStat> S3P
     catch (DB::Exception & e)
     {
         e.addMessage(fmt::format(
-            "while reading from S3, page_id={} location={}",
+            "while reading from remote storage, page_id={} location={}",
             page_id_and_entry.first,
             location.toDebugString()));
         e.rethrow();
@@ -147,7 +181,7 @@ std::tuple<Page, ReadBufferFromRandomAccessFilePtr, S3PageReader::ReuseStat> S3P
 }
 
 
-UniversalPageMap S3PageReader::read(const UniversalPageIdAndEntries & page_id_and_entries)
+UniversalPageMap RemotePageReader::read(const UniversalPageIdAndEntries & page_id_and_entries)
 {
     UniversalPageMap page_map;
     for (const auto & page_id_and_entry : page_id_and_entries)
@@ -157,7 +191,7 @@ UniversalPageMap S3PageReader::read(const UniversalPageIdAndEntries & page_id_an
     return page_map;
 }
 
-std::pair<UniversalPageMap, UniversalPageMap> S3PageReader::read(FieldReadInfos & to_read)
+std::pair<UniversalPageMap, UniversalPageMap> RemotePageReader::read(FieldReadInfos & to_read)
 {
     UniversalPageMap complete_page_map;
     size_t read_fields_size = 0;
@@ -165,7 +199,6 @@ std::pair<UniversalPageMap, UniversalPageMap> S3PageReader::read(FieldReadInfos 
     {
         std::sort(read_info.fields.begin(), read_info.fields.end());
         const auto & page_entry = read_info.entry;
-        // read the whole page from S3 and save it as `complete_page`
         complete_page_map.emplace(read_info.page_id, read(std::make_pair(read_info.page_id, page_entry)));
         for (const auto field_index : read_info.fields)
         {

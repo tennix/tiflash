@@ -69,6 +69,9 @@ class S3GCManagerService;
 using S3GCManagerServicePtr = std::unique_ptr<S3GCManagerService>;
 } // namespace S3
 
+class RemoteGCManagerService;
+using RemoteGCManagerServicePtr = std::unique_ptr<RemoteGCManagerService>;
+
 class TMTContext : private boost::noncopyable
 {
 public:
@@ -120,6 +123,7 @@ public:
     const OwnerManagerPtr & getS3GCOwnerManager() const;
 
     const S3::S3GCManagerServicePtr & getS3GCManager() const { return s3gc_manager; }
+    const RemoteGCManagerServicePtr & getRemoteGCManager() const { return remote_gc_manager; }
 
     S3::S3LockClientPtr getS3LockClient() const { return s3lock_client; }
 
@@ -162,6 +166,7 @@ private:
     OwnerManagerPtr s3gc_owner;
     S3::S3LockClientPtr s3lock_client;
     S3::S3GCManagerServicePtr s3gc_manager;
+    RemoteGCManagerServicePtr remote_gc_manager;
 
     mutable std::mutex mutex;
 

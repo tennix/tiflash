@@ -61,6 +61,28 @@ struct StorageS3Config
     String toString() const;
 };
 
+struct StorageAzureBlobConfig
+{
+    bool is_enabled = false;
+
+    String endpoint;
+    String container;
+    String root;
+    String auth;
+    String sas_token;
+    String azure_api_version = "2025-01-05";
+    UInt64 max_connections = 4096;
+    UInt64 connection_timeout_ms = 5000;
+    UInt64 request_timeout_ms = 30000;
+
+    void parse(const String & content);
+    void enable(bool check_requirements, const LoggerPtr & log);
+    bool isAzureEnabled() const;
+    void disable() { is_enabled = false; }
+
+    String toString() const;
+};
+
 struct StorageRemoteCacheConfig
 {
     String dir;
@@ -95,9 +117,10 @@ public:
     UInt64 api_version = 1;
 
     StorageS3Config s3_config;
+    StorageAzureBlobConfig azure_config;
     StorageRemoteCacheConfig remote_cache_config;
 
-    String temp_path{};
+    String temp_path;
     UInt64 temp_capacity = 0;
 
 public:

@@ -54,7 +54,7 @@ public:
         const FileProviderPtr & file_provider_,
         size_t prefetch_size_)
         : blob_store(blob_store_)
-        , remote_reader(std::make_unique<S3PageReader>())
+        , remote_reader(std::make_unique<S3PageReader>(file_provider_))
         , file_provider(file_provider_)
         , prefetch_size(prefetch_size_)
     {}
@@ -79,7 +79,7 @@ private:
 
     S3PageReaderPtr remote_reader;
     FileProviderPtr file_provider;
-    ReadBufferFromRandomAccessFilePtr current_s3file_buf;
+    ReadBufferFromRandomAccessFilePtr current_remote_file_buf;
     const size_t prefetch_size;
 
     // for testing

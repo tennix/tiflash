@@ -1,0 +1,38 @@
+
+[2026-03-09 17:36:34 ] Task 18 implementation + verification
+- Updated proto: contrib/kvproto/proto/disaggregated.proto
+  - Added enum RemoteStoreType (UNKNOWN/S3/AZURE_BLOB)
+  - Added AzureBlobConfig message
+  - Extended GetDisaggConfigResponse with remote_store_type + azure_config
+- Added server helper: dbms/src/Flash/Disaggregated/DisaggConfigFiller.h/.cpp
+  - Fills exactly one backend config based on enabled backend
+- Updated FlashService::GetDisaggConfig to use DisaggConfigFiller
+- Added shared fetcher: dbms/src/Storages/Remote/DisaggConfigFetcher.h/.cpp
+- Updated S3 lazy-init path to use fetcher + type validation
+- Updated Azure ClientFactory to support setKVCluster + lazy fetch/type validation
+- Updated Server startup to set KV cluster for Azure factory in compute mode
+- Added tests: dbms/src/Flash/Disaggregated/tests/gtest_disagg_config_filler.cpp
+
+Verification:
+- cmake --preset dev
+- cmake --build --preset unit-tests --target gtests_dbms
+- cmake-build-debug/dbms/gtests_dbms --gtest_filter='*DisaggConfigFillerTest*:*GetDisaggConfig*'
+Result: PASS (3 tests in DisaggConfigFillerTest passed).
+
+[2026-03-09 17:52:59 ] Oracle follow-up fixes
+- Server startup now enables Azure config before backend selection:
+  - dbms/src/Server/Server.cpp
+  - added azure_config.enable(...) paths (strict for configured endpoint, relaxed for compute+autoscaler)
+  - generalized remote-storage format/disagg checks from S3-only to (S3 || Azure)
+- TMTContext now builds lock client for Azure backend too:
+  - dbms/src/Storages/KVStore/TMTContext.cpp
+  - s3lock_client initialized whenever remote backend is enabled
+- Strengthened Azure timer test to verify runtime prerequisites:
+  - dbms/src/Storages/Page/V3/Universal/tests/gtest_checkpoint.cpp
+  - calls initS3GCManager(nullptr), asserts lock client and remote gc manager are present
+
+Verification:
+- cmake --build --preset unit-tests --target gtests_dbms
+- cmake-build-debug/dbms/gtests_dbms --gtest_filter='*DisaggConfigFillerTest*:*GetDisaggConfig*'
+- cmake-build-debug/dbms/gtests_dbms --gtest_filter='*RegisterCheckpointTaskWhenAzureEnabled*'
+Result: PASS.

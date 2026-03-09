@@ -24,8 +24,11 @@
 #include <Storages/DeltaMerge/Remote/WNDisaggSnapshotManager_fwd.h>
 #include <Storages/Page/V3/Universal/UniversalPageStorageService_fwd.h>
 #include <Storages/PathPool_fwd.h>
+#include <Storages/Remote/RemotePath.h>
 
 #include <boost/core/noncopyable.hpp>
+
+#include <optional>
 
 namespace DB
 {
@@ -89,6 +92,7 @@ struct SharedContextDisagg : private boost::noncopyable
 
     void initWriteNodeSnapManager();
 
+    void initRemoteDataStore(const FileProviderPtr & file_provider, std::optional<RemoteScheme> remote_scheme);
     void initRemoteDataStore(const FileProviderPtr & file_provider, bool s3_enabled);
 
     void initFastAddPeerContext(UInt64 fap_concur);

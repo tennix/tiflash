@@ -1,0 +1,139 @@
+Fri Mar  6 13:54:52 CST 2026
+----
+[0/2] Re-checking globbed directories...
+[1/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/Remote/tests/gtest_local_page_cache.cpp.o
+[2/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/VersionChain/tests/gtest_mvcc_bitmap.cpp.o
+[3/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/tests/gtest_dm_ingest.cpp.o
+[4/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/tests/gtest_dm_delta_merge_store_for_fast_scan.cpp.o
+[5/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/Index/tests/gtest_dm_minmax_index.cpp.o
+[6/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/VersionChain/tests/gtest_version_chain.cpp.o
+[7/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/ReadThread/tests/gtest_segment_read_task_pool.cpp.o
+[8/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/VersionChain/tests/gtest_dmfile_handle_index.cpp.o
+[9/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/tests/gtest_dm_segment.cpp.o
+[10/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/tests/gtest_dm_delta_merge_store.cpp.o
+[11/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/VersionChain/tests/gtest_new_handle_index.cpp.o
+[12/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/tests/gtest_dm_delta_merge_store_fast_add_peer.cpp.o
+[13/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/Index/InvertedIndex/tests/gtest_dm_inverted_index.cpp.o
+[14/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/Index/VectorIndex/tests/gtest_dm_vector_index.cpp.o
+[15/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/tests/gtest_dm_segment_common_handle.cpp.o
+[16/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/tests/gtest_dm_simple_pk_test_basic.cpp.o
+[17/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/tests/gtest_dm_store_background.cpp.o
+[18/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/tests/gtest_dm_storage_delta_merge.cpp.o
+[19/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/tests/gtest_dm_segment_s3.cpp.o
+[20/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/tests/gtest_segment_reader.cpp.o
+[21/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/tests/gtest_segment_ingest.cpp.o
+[22/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/tests/gtest_segment_bitmap.cpp.o
+[23/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/tests/gtest_segment.cpp.o
+[24/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/tests/gtest_segment_read_task.cpp.o
+[25/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/tests/gtest_segment_replace_data.cpp.o
+[26/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/tests/gtest_segment_replace_stable_data.cpp.o
+[27/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/tests/gtest_segment_test_basic.cpp.o
+[28/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/tests/gtest_segment_test_randomized.cpp.o
+[29/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/DeltaMerge/tests/gtest_skippable_block_input_stream.cpp.o
+[30/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/KVStore/tests/gtest_async_tasks.cpp.o
+[31/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/KVStore/FFI/tests/gtest_status_server.cpp.o
+[32/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/KVStore/tests/gtest_kvstore.cpp.o
+[33/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/Page/V3/Universal/tests/gtest_checkpoint.cpp.o
+[34/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/Page/V3/Universal/tests/gtest_lock_local_mgr.cpp.o
+[35/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/KVStore/tests/gtest_memory.cpp.o
+[36/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/KVStore/tests/gtest_proactive_flush.cpp.o
+[37/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/Page/V3/Universal/tests/gtest_universal_page_storage.cpp.o
+[38/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/KVStore/tests/gtest_kvstore_fast_add_peer.cpp.o
+[39/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/Remote/tests/gtest_s3_remote_object_store.cpp.o
+[40/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/KVStore/tests/gtest_new_kvstore.cpp.o
+[41/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/KVStore/tests/gtest_spill.cpp.o
+[42/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/Page/V3/Universal/tests/gtest_remote_read.cpp.o
+[43/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/KVStore/tests/gtest_raftstore_v2.cpp.o
+[44/56] Linking CXX static library dbms/src/TestUtils/libtest_util_gtest_maind.a
+[45/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/S3/tests/gtest_s3common.cpp.o
+[46/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/S3/tests/gtest_s3client.cpp.o
+[47/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/S3/tests/gtest_filecache.cpp.o
+[48/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Server/StorageConfigParser.cpp.o
+[49/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/Page/V3/Universal/tests/gtest_universal_page_storage_storage_pool.cpp.o
+[50/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/S3/tests/gtest_s3gcmanager.cpp.o
+[51/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/TestUtils/gtests_dbms_main.cpp.o
+[52/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/S3/tests/gtest_s3file.cpp.o
+[53/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/TiDB/Schema/tests/gtest_schema_sync.cpp.o
+[54/56] Building CXX object dbms/CMakeFiles/gtests_dbms.dir/src/Storages/tests/gtests_parse_push_down_filter.cpp.o
+[55/56] Linking CXX executable dbms/gtests_dbms
+ld: warning: ignoring duplicate libraries: 'dbms/libdbmsd.a', 'dbms/src/Flash/libflash_serviced.a', 'dbms/src/Storages/KVStore/libkvstored.a', 'dbms/src/Storages/Page/libpaged.a'
+Fri Mar  6 13:56:01 CST 2026
+----
+
+Fri Mar  6 13:54:48 CST 2026
+----
+cmake-build-debug/dbms/gtests_dbms --gtest_filter='*AzureWritableFile*'
+
+[==========] Running 2 tests from 1 test case.
+[ RUN      ] AzureWritableFileTest.SmallUploadUsesSinglePut
+[       OK ] AzureWritableFileTest.SmallUploadUsesSinglePut
+[ RUN      ] AzureWritableFileTest.MultipartUploadPutsBlocksThenCommitsBlockList
+[       OK ] AzureWritableFileTest.MultipartUploadPutsBlocksThenCommitsBlockList
+[  PASSED  ] 2 tests.
+[2026/03/06 13:56:13.347 +08:00] [INFO] [LocalIndexerScheduler.cpp:62] ["Initialized LocalIndexerScheduler, pool_size=1, memory_limit_mb=0.0"] [thread_id=1]
+[2026/03/06 13:56:13.348 +08:00] [INFO] [BackgroundProcessingPool.cpp:98] ["Create BackgroundProcessingPool, prefix=bg- n_threads=2"] [thread_id=1]
+[2026/03/06 13:56:13.348 +08:00] [INFO] [BackgroundProcessingPool.cpp:98] ["Create BackgroundProcessingPool, prefix=bg-block- n_threads=2"] [thread_id=1]
+[2026/03/06 13:56:13.348 +08:00] [INFO] [PathCapacityMetrics.cpp:94] ["Init capacity [path=/Users/tennix/Code/pingcap/tiflash-azure-blob/tmp/] [capacity=0.00 B]"] [thread_id=1]
+[2026/03/06 13:56:13.348 +08:00] [INFO] [PageStorageImpl.cpp:54] ["PageStorageImpl start. Config{ PageStorageConfig {blob_file_limit_size: 268435456, blob_spacemap_type: 2, blob_heavy_gc_valid_rate: 0.500, blob_heavy_gc_valid_rate_raft_data: 0.050, blob_block_alignment_bytes: 0, wal_roll_size: 2097152, wal_max_persisted_log_files: 4} }"] [source=__global__.log] [thread_id=1]
+[2026/03/06 13:56:13.348 +08:00] [INFO] [PageStorageImpl.cpp:54] ["PageStorageImpl start. Config{ PageStorageConfig {blob_file_limit_size: 268435456, blob_spacemap_type: 2, blob_heavy_gc_valid_rate: 0.500, blob_heavy_gc_valid_rate_raft_data: 0.050, blob_block_alignment_bytes: 0, wal_roll_size: 2097152, wal_max_persisted_log_files: 4} }"] [source=__global__.data] [thread_id=1]
+[2026/03/06 13:56:13.348 +08:00] [INFO] [PageStorageImpl.cpp:54] ["PageStorageImpl start. Config{ PageStorageConfig {blob_file_limit_size: 268435456, blob_spacemap_type: 2, blob_heavy_gc_valid_rate: 0.500, blob_heavy_gc_valid_rate_raft_data: 0.050, blob_block_alignment_bytes: 0, wal_roll_size: 2097152, wal_max_persisted_log_files: 4} }"] [source=__global__.meta] [thread_id=1]
+[2026/03/06 13:56:13.349 +08:00] [INFO] [BlobStore.cpp:130] ["Ignore not blob file, dir=/Users/tennix/Code/pingcap/tiflash-azure-blob/tmp/page/log file=wal err_msg="] [source=__global__.log] [thread_id=1]
+[2026/03/06 13:56:13.349 +08:00] [INFO] [PageDirectoryFactory.cpp:68] ["PageDirectory restored, max_page_id=0 max_applied_ver=0"] [source=__global__.log] [thread_id=1]
+[2026/03/06 13:56:13.349 +08:00] [INFO] [BlobStore.cpp:130] ["Ignore not blob file, dir=/Users/tennix/Code/pingcap/tiflash-azure-blob/tmp/page/data file=wal err_msg="] [source=__global__.data] [thread_id=1]
+[2026/03/06 13:56:13.349 +08:00] [INFO] [PageDirectoryFactory.cpp:68] ["PageDirectory restored, max_page_id=0 max_applied_ver=0"] [source=__global__.data] [thread_id=1]
+[2026/03/06 13:56:13.349 +08:00] [INFO] [BlobStore.cpp:130] ["Ignore not blob file, dir=/Users/tennix/Code/pingcap/tiflash-azure-blob/tmp/page/meta file=wal err_msg="] [source=__global__.meta] [thread_id=1]
+[2026/03/06 13:56:13.350 +08:00] [INFO] [PageDirectoryFactory.cpp:68] ["PageDirectory restored, max_page_id=0 max_applied_ver=0"] [source=__global__.meta] [thread_id=1]
+[2026/03/06 13:56:13.350 +08:00] [INFO] [TiFlashTestEnv.cpp:164] ["Storage mode : 2"] [thread_id=1]
+[2026/03/06 13:56:13.350 +08:00] [INFO] [KVStore.cpp:65] ["KVStore inited, eager_raft_log_gc_enabled=false"] [thread_id=1]
+[2026/03/06 13:56:13.350 +08:00] [INFO] [MinTSOScheduler.cpp:73] ["thread_hard_limit is 10000, thread_soft_limit is 5000, and active_set_soft_limit is 24 in MinTSOScheduler."] [thread_id=1]
+[2026/03/06 13:56:13.350 +08:00] [INFO] [PageStorageImpl.cpp:54] ["PageStorageImpl start. Config{ PageStorageConfig {blob_file_limit_size: 268435456, blob_spacemap_type: 2, blob_heavy_gc_valid_rate: 0.500, blob_heavy_gc_valid_rate_raft_data: 0.050, blob_block_alignment_bytes: 0, wal_roll_size: 2097152, wal_max_persisted_log_files: 4} }"] [source=RegionPersister] [thread_id=1]
+[2026/03/06 13:56:13.350 +08:00] [INFO] [BlobStore.cpp:130] ["Ignore not blob file, dir=/Users/tennix/Code/pingcap/tiflash-azure-blob/tmp/page/kvstore file=wal err_msg="] [source=RegionPersister] [thread_id=1]
+[2026/03/06 13:56:13.350 +08:00] [INFO] [PageDirectoryFactory.cpp:68] ["PageDirectory restored, max_page_id=0 max_applied_ver=0"] [source=RegionPersister] [thread_id=1]
+[2026/03/06 13:56:13.351 +08:00] [INFO] [RegionPersister.cpp:381] ["RegionPersister running. Current Run Mode is ONLY_V3"] [thread_id=1]
+[2026/03/06 13:56:13.351 +08:00] [INFO] [RegionPersister.cpp:450] ["Restore regions done, total=0"] [thread_id=1]
+[2026/03/06 13:56:13.351 +08:00] [INFO] [RegionTable.cpp:119] ["RegionTable restore start"] [thread_id=1]
+[2026/03/06 13:56:13.351 +08:00] [INFO] [RegionTable.cpp:124] ["RegionTable restore end, n_tables=0"] [thread_id=1]
+[2026/03/06 13:56:13.351 +08:00] [WARN] [CPU.cpp:120] ["Cannot recognize the CPU NUMA infomation, use the CPU as 'one numa node'"] [thread_id=1]
+[2026/03/06 13:56:13.351 +08:00] [INFO] [SegmentReader.cpp:150] ["Create start, thread_count=4 cpus=[]"] [thread_id=1]
+[2026/03/06 13:56:13.351 +08:00] [INFO] [SegmentReader.cpp:155] ["Create end, thread_count=4 cpus=[]"] [thread_id=1]
+[2026/03/06 13:56:13.351 +08:00] [INFO] [SegmentReader.cpp:205] ["SegmentReaderPoolManager inited, logical_cpu_cores=4 read_thread_count_scale=1 numa_nodes=[[]] number_of_readers=4"] [thread_id=1]
+[2026/03/06 13:56:13.351 +08:00] [DEBUG] [S3Common.cpp:309] ["Aws::InitAPI start"] [thread_id=1]
+[2026/03/06 13:56:13.385 +08:00] [TRACE] [S3Common.cpp:146] ["tag=ClientConfiguration message=Request Compression enabled"] [source=AWSClient] [thread_id=1]
+[2026/03/06 13:56:13.385 +08:00] [TRACE] [S3Common.cpp:146] ["tag=ClientConfiguration message=ClientConfiguration will use MinReqCompression: 10240"] [source=AWSClient] [thread_id=1]
+[2026/03/06 13:56:13.385 +08:00] [TRACE] [S3Common.cpp:146] ["tag=ClientConfiguration message=ClientConfiguration will use SDK Auto Resolved profile: [default] if not specified by users."] [source=AWSClient] [thread_id=1]
+[2026/03/06 13:56:13.385 +08:00] [INFO] [S3Common.cpp:146] ["tag=ClientConfiguration message=Retry Strategy will use the default max attempts."] [source=AWSClient] [thread_id=1]
+Note: Google Test filter = *AzureWritableFile*
+[==========] Running 2 tests from 1 test case.
+[----------] Global test environment set-up.
+[----------] 2 tests from AzureWritableFileTest
+[ RUN      ] AzureWritableFileTest.SmallUploadUsesSinglePut
+[       OK ] AzureWritableFileTest.SmallUploadUsesSinglePut (253 ms)
+[ RUN      ] AzureWritableFileTest.MultipartUploadPutsBlocksThenCommitsBlockList
+[2026/03/06 13:56:13.829 +08:00] [DEBUG] [AzureWritableFile.cpp:120] ["Skipping writing block. Buffer is empty."] [source=AzureWritableFile] [thread_id=1]
+[       OK ] AzureWritableFileTest.MultipartUploadPutsBlocksThenCommitsBlockList (253 ms)
+[----------] 2 tests from AzureWritableFileTest (506 ms total)
+
+[----------] Global test environment tear-down
+[==========] 2 tests from 1 test case ran. (506 ms total)
+[  PASSED  ] 2 tests.
+[2026/03/06 13:56:14.081 +08:00] [INFO] [SegmentReader.cpp:61] ["Pop fail, stop=true"] [thread_id=2]
+[2026/03/06 13:56:14.081 +08:00] [INFO] [SegmentReader.cpp:61] ["Pop fail, stop=true"] [thread_id=3]
+[2026/03/06 13:56:14.081 +08:00] [INFO] [SegmentReader.cpp:61] ["Pop fail, stop=true"] [thread_id=5]
+[2026/03/06 13:56:14.081 +08:00] [INFO] [SegmentReader.cpp:61] ["Pop fail, stop=true"] [thread_id=4]
+[2026/03/06 13:56:14.081 +08:00] [DEBUG] [SegmentReader.cpp:46] [Stopped] [thread_id=1]
+[2026/03/06 13:56:14.081 +08:00] [DEBUG] [SegmentReader.cpp:46] [Stopped] [thread_id=1]
+[2026/03/06 13:56:14.081 +08:00] [DEBUG] [SegmentReader.cpp:46] [Stopped] [thread_id=1]
+[2026/03/06 13:56:14.082 +08:00] [DEBUG] [SegmentReader.cpp:46] [Stopped] [thread_id=1]
+[2026/03/06 13:56:14.082 +08:00] [INFO] [LocalIndexerScheduler.cpp:70] ["LocalIndexerScheduler is shutting down. Waiting scheduler and tasks to finish..."] [thread_id=1]
+[2026/03/06 13:56:14.082 +08:00] [INFO] [LocalIndexerScheduler.cpp:85] ["LocalIndexerScheduler is shutdown."] [thread_id=1]
+[2026/03/06 13:56:14.082 +08:00] [INFO] [TMTContext.cpp:275] ["TMTContext shutting down"] [thread_id=1]
+[2026/03/06 13:56:14.082 +08:00] [INFO] [TMTContext.cpp:310] ["TMTContext shutdown complete"] [thread_id=1]
+[2026/03/06 13:56:14.082 +08:00] [INFO] [JointThreadAllocInfo.cpp:194] ["Stop collecting thread alloc metrics"] [thread_id=1]
+[2026/03/06 13:56:14.082 +08:00] [INFO] [JointThreadAllocInfo.cpp:205] ["JointThreadInfoJeallocMap shutdown, wait thread alloc monitor join"] [thread_id=1]
+[2026/03/06 13:56:14.082 +08:00] [INFO] [TMTContext.cpp:315] ["TMTContext shutting down storage gc"] [thread_id=1]
+[2026/03/06 13:56:14.082 +08:00] [INFO] [TMTContext.cpp:321] ["TMTContext shutdown storage gc complete"] [thread_id=1]
+[2026/03/06 13:56:14.082 +08:00] [INFO] [LocalIndexerScheduler.cpp:94] ["LocalIndexerScheduler is destroyed"] [thread_id=1]
+[2026/03/06 13:56:14.082 +08:00] [INFO] [KVStore.cpp:427] ["Destroy KVStore"] [thread_id=1]
+[2026/03/06 13:56:14.082 +08:00] [INFO] [ReadIndex.cpp:395] ["KVStore shutdown, deleting read index worker"] [thread_id=1]
+[2026/03/06 13:56:14.082 +08:00] [INFO] [KVStore.cpp:429] ["Destroy KVStore Finished"] [thread_id=1]
+[2026/03/06 13:56:14.082 +08:00] [INFO] [JointThreadAllocInfo.cpp:194] ["Stop collecting thread alloc metrics"] [thread_id=1]

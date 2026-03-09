@@ -43,10 +43,7 @@ namespace Management
 {
 class ManualCompactManager;
 } // namespace Management
-namespace S3
-{
-class S3LockService;
-} // namespace S3
+class RemoteLockService;
 
 class FlashService
     : public tikvpb::Tikv::Service
@@ -150,7 +147,7 @@ protected:
     bool enable_async_grpc_client = false;
 
     std::unique_ptr<Management::ManualCompactManager> manual_compact_manager;
-    std::unique_ptr<S3::S3LockService> s3_lock_service;
+    std::unique_ptr<RemoteLockService> remote_lock_service;
 
     /// for mpp unit test.
     MockStorage * mock_storage = nullptr;

@@ -1,0 +1,11 @@
+Task 7 - Generalize Remote Page Reads (RemotePageReader)
+Timestamp: 2026-03-09 11:29:57
+
+Commands
+1) cmake --build --preset unit-tests --target gtests_dbms
+2) cmake-build-debug/dbms/gtests_dbms --gtest_filter='*UniPageStorageRemoteReadTest*WriteRead*'
+
+Result
+- Build: OK
+- Test:  [  PASSED  ] 24 tests.
+

@@ -15,6 +15,7 @@
 #pragma once
 
 #include <Storages/DeltaMerge/Remote/DataStore/DataStore.h>
+#include <Storages/DeltaMerge/Remote/DataStore/DataStoreObjectStore.h>
 #include <Storages/KVStore/Types.h>
 
 namespace DB::DM::Remote
@@ -22,10 +23,7 @@ namespace DB::DM::Remote
 class DataStoreS3 final : public IDataStore
 {
 public:
-    explicit DataStoreS3(const FileProviderPtr & file_provider_)
-        : file_provider(file_provider_)
-        , log(Logger::get("DataStoreS3"))
-    {}
+    explicit DataStoreS3(const FileProviderPtr & file_provider_);
 
     ~DataStoreS3() override = default;
 
@@ -77,20 +75,7 @@ public:
         const std::vector<String> & target_short_fnames,
         const String & local_dir);
 
-    FileProviderPtr file_provider;
-    const LoggerPtr log;
-};
-
-class S3PreparedDMFileToken : public IPreparedDMFileToken
-{
-public:
-    S3PreparedDMFileToken(const FileProviderPtr & file_provider_, const S3::DMFileOID & oid_, UInt64 page_id)
-        : IPreparedDMFileToken::IPreparedDMFileToken(file_provider_, oid_, page_id)
-    {}
-
-    ~S3PreparedDMFileToken() override = default;
-
-    DMFilePtr restore(DMFileMeta::ReadMode read_mode, UInt64 meta_version) override;
+    std::unique_ptr<DataStoreObjectStore> impl;
 };
 
 } // namespace DB::DM::Remote

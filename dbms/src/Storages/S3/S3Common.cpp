@@ -32,6 +32,7 @@
 #include <Storages/S3/MockS3Client.h>
 #include <Storages/S3/PocoHTTPClient.h>
 #include <Storages/S3/PocoHTTPClientFactory.h>
+#include <Storages/Remote/DisaggConfigFetcher.h>
 #include <Storages/S3/S3Common.h>
 #include <Storages/S3/S3Filename.h>
 #include <Storages/S3/S3RandomAccessFile.h>
@@ -57,11 +58,6 @@
 #include <aws/s3/model/Tag.h>
 #include <aws/s3/model/TaggingDirective.h>
 #include <common/logger_useful.h>
-#include <kvproto/disaggregated.pb.h>
-#include <pingcap/kv/Cluster.h>
-#include <pingcap/kv/RegionCache.h>
-#include <pingcap/kv/Rpc.h>
-#include <pingcap/kv/internal/type_traits.h>
 #include <re2/re2.h>
 
 #include <any>
@@ -204,84 +200,6 @@ bool ClientFactory::isEnabled() const
     return config.isS3Enabled();
 }
 
-disaggregated::GetDisaggConfigResponse getDisaggConfigFromDisaggWriteNodes(
-    pingcap::kv::Cluster * kv_cluster,
-    const LoggerPtr & log)
-{
-    using namespace std::chrono_literals;
-
-    // TODO: Move it into client-c and use Backoff
-    // try until success
-    while (true)
-    {
-        auto stores = kv_cluster->pd_client->getAllStores(/*exclude_tombstone*/ true);
-        for (const auto & store : stores)
-        {
-            std::map<String, String> labels;
-            for (const auto & label : store.labels())
-            {
-                labels[label.key()] = label.value();
-            }
-            const auto & send_address = store.address();
-            if (!pingcap::kv::labelFilterOnlyTiFlashWriteNode(labels))
-            {
-                LOG_INFO(
-                    log,
-                    "get disagg config ignore store by label, store_id={} address={}",
-                    store.id(),
-                    send_address);
-                continue;
-            }
-
-            try
-            {
-                pingcap::kv::RpcCall<pingcap::kv::RPC_NAME(GetDisaggConfig)> rpc(kv_cluster->rpc_client, send_address);
-
-                grpc::ClientContext client_context;
-                rpc.setClientContext(client_context, /*timeout=*/2);
-                disaggregated::GetDisaggConfigRequest req;
-                disaggregated::GetDisaggConfigResponse resp;
-                auto status = rpc.call(&client_context, req, &resp);
-                if (!status.ok())
-                {
-                    std::string extra_msg = "addr: " + send_address;
-                    throw Exception(rpc.errMsg(status, extra_msg));
-                }
-
-                RUNTIME_CHECK(resp.has_s3_config(), resp.ShortDebugString());
-
-                if (resp.s3_config().endpoint().empty() || resp.s3_config().bucket().empty()
-                    || resp.s3_config().root().empty())
-                {
-                    LOG_WARNING(
-                        log,
-                        "invalid settings, store_id={} address={} resp={}",
-                        store.id(),
-                        send_address,
-                        resp.ShortDebugString());
-                    continue;
-                }
-
-                LOG_INFO(
-                    log,
-                    "get disagg config from write node, store_id={} address={} resp={}",
-                    store.id(),
-                    send_address,
-                    resp.ShortDebugString());
-                return resp;
-            }
-            catch (...)
-            {
-                tryLogCurrentException(
-                    log,
-                    fmt::format("failed to get disagg config, store_id={} address={}", store.id(), send_address));
-            }
-        }
-        LOG_WARNING(log, "failed to get disagg config from all tiflash stores, retry");
-        std::this_thread::sleep_for(2s);
-    }
-}
-
 // Returns <aws_client_config, use_virtual_addressing>
 std::pair<Aws::Client::ClientConfiguration, CloudVendor> ClientFactory::initAwsClientConfig(
     const StorageS3Config & storage_config,
@@ -374,7 +292,15 @@ std::shared_ptr<TiFlashS3Client> ClientFactory::initClientFromWriteNode()
     }
     assert(kv_cluster != nullptr);
 
-    const auto disagg_config = getDisaggConfigFromDisaggWriteNodes(kv_cluster, log);
+    const auto disagg_config = fetchDisaggConfigFromWriteNode(kv_cluster, log);
+    const bool is_s3_config_compatible = disagg_config.remote_store_type() == disaggregated::REMOTE_STORE_S3
+        || (disagg_config.remote_store_type() == disaggregated::REMOTE_STORE_UNKNOWN && disagg_config.has_s3_config());
+    RUNTIME_CHECK(is_s3_config_compatible, disagg_config.ShortDebugString());
+    RUNTIME_CHECK(disagg_config.has_s3_config(), disagg_config.ShortDebugString());
+    RUNTIME_CHECK(
+        !disagg_config.s3_config().endpoint().empty() && !disagg_config.s3_config().bucket().empty()
+            && !disagg_config.s3_config().root().empty(),
+        disagg_config.ShortDebugString());
     // update connection fields and leave other fields unchanged
     config.endpoint = disagg_config.s3_config().endpoint();
     config.root = normalizedRoot(disagg_config.s3_config().root());

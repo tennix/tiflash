@@ -1,0 +1,300 @@
+// Copyright 2023 PingCAP, Inc.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+#include <Common/Exception.h>
+#include <Common/Stopwatch.h>
+#include <IO/IOThreadPools.h>
+#include <Poco/File.h>
+#include <Storages/DeltaMerge/Remote/DataStore/DataStoreObjectStore.h>
+#include <Storages/Remote/RemotePath.h>
+#include <Storages/S3/S3Common.h>
+#include <Storages/S3/S3Filename.h>
+#include <common/logger_useful.h>
+
+#include <future>
+#include <unordered_map>
+
+namespace DB::ErrorCodes
+{
+extern const int BAD_ARGUMENTS;
+extern const int NOT_IMPLEMENTED;
+}
+
+namespace DB::DM::Remote
+{
+
+DataStoreObjectStore::DataStoreObjectStore(
+    const FileProviderPtr & file_provider_,
+    std::shared_ptr<IRemoteObjectStore> object_store_,
+    RemoteScheme scheme_)
+    : file_provider(file_provider_)
+    , object_store(std::move(object_store_))
+    , scheme(scheme_)
+    , log(Logger::get("DataStoreObjectStore"))
+{}
+
+void DataStoreObjectStore::putDMFile(DMFilePtr local_dmfile, const S3::DMFileOID & oid, bool remove_local)
+{
+    RUNTIME_CHECK(local_dmfile->fileId() == oid.file_id);
+    RUNTIME_CHECK_MSG(
+        oid.store_id != InvalidStoreID,
+        "try to upload a DMFile with invalid StoreID, oid={} path={}",
+        oid,
+        local_dmfile->path());
+
+    const auto local_dir = local_dmfile->path();
+    const auto local_files = local_dmfile->listFilesForUpload();
+    auto itr_meta = std::find_if(local_files.cbegin(), local_files.cend(), [](const auto & file_name) {
+        return file_name == DMFileMetaV2::metaFileName(0);
+    });
+    RUNTIME_CHECK(itr_meta != local_files.cend());
+
+    putDMFileLocalFiles(local_dir, local_files, oid);
+
+    if (remove_local)
+        local_dmfile->switchToRemote(scheme, oid);
+}
+
+void DataStoreObjectStore::putDMFileLocalFiles(
+    const String & local_dir,
+    const std::vector<String> & local_files,
+    const S3::DMFileOID & oid)
+{
+    Stopwatch sw;
+
+    const auto remote_dir = S3::S3Filename::fromDMFileOID(oid).toFullKey();
+    LOG_DEBUG(
+        log,
+        "Start upload DMFile local files, local_dir={} remote_dir={} local_files={}",
+        local_dir,
+        remote_dir,
+        local_files);
+
+    IOPoolHelper::FutureContainer upload_results(log, local_files.size());
+    for (const auto & fname : local_files)
+    {
+        if (DMFileMetaV2::isMetaFileName(fname))
+            continue;
+
+        auto local_fname = fmt::format("{}/{}", local_dir, fname);
+        auto remote_fname = fmt::format("{}/{}", remote_dir, fname);
+        auto encryption_path = EncryptionPath(local_dir, fname, oid.keyspace_id);
+        auto task = std::make_shared<std::packaged_task<void()>>([object_store = object_store,
+                                                                   provider = file_provider,
+                                                                   local_fname = std::move(local_fname),
+                                                                   remote_fname = std::move(remote_fname),
+                                                                   encryption_path = std::move(encryption_path)]() {
+            object_store->putFile(local_fname, remote_fname, encryption_path, provider);
+        });
+        upload_results.add(task->get_future());
+        DataStoreS3Pool::get().scheduleOrThrowOnError([task]() { (*task)(); });
+    }
+    upload_results.getAllResults();
+
+    IOPoolHelper::FutureContainer meta_upload_results(log, local_files.size());
+    for (const auto & fname : local_files)
+    {
+        if (!DMFileMetaV2::isMetaFileName(fname))
+            continue;
+
+        auto local_fname = fmt::format("{}/{}", local_dir, fname);
+        auto remote_fname = fmt::format("{}/{}", remote_dir, fname);
+        auto encryption_path = EncryptionPath(local_dir, fname, oid.keyspace_id);
+        auto task = std::make_shared<std::packaged_task<void()>>([object_store = object_store,
+                                                                   provider = file_provider,
+                                                                   local_fname = std::move(local_fname),
+                                                                   remote_fname = std::move(remote_fname),
+                                                                   encryption_path = std::move(encryption_path)]() {
+            object_store->putFile(local_fname, remote_fname, encryption_path, provider);
+        });
+        meta_upload_results.add(task->get_future());
+        DataStoreS3Pool::get().scheduleOrThrowOnError([task]() { (*task)(); });
+    }
+    meta_upload_results.getAllResults();
+
+    LOG_INFO(log, "Upload DMFile finished, key={}, cost={}ms", remote_dir, sw.elapsedMilliseconds());
+}
+
+bool DataStoreObjectStore::putCheckpointFiles(
+    const PS::V3::LocalCheckpointFiles & local_files,
+    StoreID store_id,
+    UInt64 upload_seq)
+{
+    IOPoolHelper::FutureContainer upload_results(log, local_files.data_files.size());
+    for (size_t file_idx = 0; file_idx < local_files.data_files.size(); ++file_idx)
+    {
+        auto local_datafile = local_files.data_files[file_idx];
+        auto s3key = S3::S3Filename::newCheckpointData(store_id, upload_seq, file_idx);
+        auto remote_key = s3key.toFullKey();
+        auto lock_key = s3key.toView().getLockKey(store_id, upload_seq);
+        auto encryption_path = EncryptionPath(local_datafile, "", NullspaceID);
+        auto task = std::make_shared<std::packaged_task<void()>>([object_store = object_store,
+                                                                   provider = file_provider,
+                                                                   local_datafile = std::move(local_datafile),
+                                                                   remote_key = std::move(remote_key),
+                                                                   lock_key = std::move(lock_key),
+                                                                   encryption_path = std::move(encryption_path)] {
+            object_store->putFile(local_datafile, remote_key, encryption_path, provider);
+            object_store->putEmpty(lock_key);
+        });
+        upload_results.add(task->get_future());
+        DataStoreS3Pool::get().scheduleOrThrowOnError([task] { (*task)(); });
+    }
+    upload_results.getAllResults();
+
+    auto s3key = S3::S3Filename::newCheckpointManifest(store_id, upload_seq);
+    object_store->putFile(
+        local_files.manifest_file,
+        s3key.toFullKey(),
+        EncryptionPath(local_files.manifest_file, "", NullspaceID),
+        file_provider);
+    return true;
+}
+
+std::unordered_map<String, IDataStore::DataFileInfo> DataStoreObjectStore::getDataFilesInfo(
+    const std::unordered_set<String> & lock_keys)
+{
+    std::vector<std::future<std::tuple<String, DataFileInfo>>> actual_sizes;
+    for (const auto & lock_key : lock_keys)
+    {
+        auto task = std::make_shared<std::packaged_task<std::tuple<String, DataFileInfo>()>>(
+            [object_store = object_store, lock_key = lock_key, log = this->log]() noexcept {
+                auto key_view = S3::S3FilenameView::fromKey(lock_key);
+                auto datafile_key = key_view.asDataFile().toFullKey();
+                try
+                {
+                    auto object_info = object_store->head(datafile_key);
+                    if (object_info.exist && object_info.size >= 0)
+                    {
+                        return std::make_tuple(
+                            lock_key,
+                            DataFileInfo{.size = object_info.size, .mtime = object_info.mtime});
+                    }
+                    LOG_WARNING(
+                        log,
+                        "failed to get remote object size, key={} datafile={} exist={} size={}",
+                        lock_key,
+                        datafile_key,
+                        object_info.exist,
+                        object_info.size);
+                }
+                catch (...)
+                {
+                    tryLogCurrentException(
+                        log,
+                        fmt::format("failed to get remote object size, key={} datafile={}", lock_key, datafile_key));
+                }
+                return std::make_tuple(lock_key, DataFileInfo{.size = -1, .mtime = {}});
+            });
+        actual_sizes.emplace_back(task->get_future());
+        DataStoreS3Pool::get().scheduleOrThrowOnError([task] { (*task)(); });
+    }
+
+    std::unordered_map<String, DataFileInfo> res;
+    for (auto & f : actual_sizes)
+    {
+        const auto & [file_id, actual_size] = f.get();
+        res[file_id] = actual_size;
+    }
+    return res;
+}
+
+void DataStoreObjectStore::copyToLocal(
+    const std::shared_ptr<IRemoteObjectStore> & object_store,
+    const S3::DMFileOID & remote_oid,
+    const std::vector<String> & target_short_fnames,
+    const String & local_dir)
+{
+    IOPoolHelper::FutureContainer results(Logger::get("DataStoreObjectStore"), target_short_fnames.size());
+    const auto remote_dir = S3::S3Filename::fromDMFileOID(remote_oid).toFullKey();
+    for (const auto & fname : target_short_fnames)
+    {
+        auto remote_fname = fmt::format("{}/{}", remote_dir, fname);
+        auto local_fname = fmt::format("{}/{}", local_dir, fname);
+        auto task = std::make_shared<std::packaged_task<void()>>([object_store,
+                                                                   local_fname = std::move(local_fname),
+                                                                   remote_fname = std::move(remote_fname)]() {
+            auto tmp_fname = fmt::format("{}.tmp", local_fname);
+            object_store->getToFile(remote_fname, tmp_fname);
+            Poco::File(tmp_fname).renameTo(local_fname);
+        });
+        results.add(task->get_future());
+        DataStoreS3Pool::get().scheduleOrThrowOnError([task]() { (*task)(); });
+    }
+    results.getAllResults();
+}
+
+void DataStoreObjectStore::setTaggingsForKeys(const std::vector<String> & keys, std::string_view tagging)
+{
+    if (scheme == RemoteScheme::AzureBlob)
+    {
+        throw Exception(
+            ErrorCodes::NOT_IMPLEMENTED,
+            "Lifecycle tagging not supported on Azure backend; use ScanThenDelete");
+    }
+
+    auto s3_client = S3::ClientFactory::instance().sharedTiFlashClient();
+    IOPoolHelper::FutureContainer results(log, keys.size());
+    for (const auto & k : keys)
+    {
+        auto task = std::make_shared<std::packaged_task<void()>>([s3_client, tagging_str = String(tagging), key = k] {
+            rewriteObjectWithTagging(*s3_client, key, tagging_str);
+        });
+        results.add(task->get_future());
+        DataStoreS3Pool::get().scheduleOrThrowOnError([task] { (*task)(); });
+    }
+    results.getAllResults();
+}
+
+IPreparedDMFileTokenPtr DataStoreObjectStore::prepareDMFile(const S3::DMFileOID & oid, UInt64 page_id)
+{
+    return std::make_shared<ObjectStorePreparedDMFileToken>(file_provider, oid, page_id, scheme);
+}
+
+IPreparedDMFileTokenPtr DataStoreObjectStore::prepareDMFileByKey(const String & remote_key)
+{
+    String key_without_scheme = remote_key;
+    if (auto parsed = parseRemotePath(remote_key); parsed.has_value())
+    {
+        if (parsed->scheme != scheme)
+        {
+            throw Exception(
+                ErrorCodes::BAD_ARGUMENTS,
+                "Remote scheme mismatch, expect={} actual={} key={}",
+                magic_enum::enum_name(scheme),
+                magic_enum::enum_name(parsed->scheme),
+                remote_key);
+        }
+        key_without_scheme = std::move(parsed->key);
+    }
+
+    const auto view = S3::S3FilenameView::fromKey(key_without_scheme);
+    RUNTIME_CHECK(view.isDMFile(), magic_enum::enum_name(view.type), remote_key);
+    auto oid = view.getDMFileOID();
+    return prepareDMFile(oid, 0);
+}
+
+DMFilePtr ObjectStorePreparedDMFileToken::restore(DMFileMeta::ReadMode read_mode, UInt64 meta_version)
+{
+    return DMFile::restore(
+        file_provider,
+        oid.file_id,
+        page_id,
+        formatRemotePath(scheme, S3::S3Filename::fromTableID(oid.store_id, oid.keyspace_id, oid.table_id).toFullKey()),
+        read_mode,
+        meta_version,
+        oid.keyspace_id);
+}
+
+} // namespace DB::DM::Remote

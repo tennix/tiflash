@@ -20,11 +20,14 @@
 #include <Interpreters/Context.h>
 #include <Interpreters/SharedContexts/Disagg.h>
 #include <Server/RaftConfigParser.h>
+#include <Storages/AzureBlob/AzureClientFactory.h>
 #include <Storages/KVStore/BackgroundService.h>
 #include <Storages/KVStore/KVStore.h>
 #include <Storages/KVStore/MultiRaft/RegionExecutionResult.h>
 #include <Storages/KVStore/Region.h>
 #include <Storages/KVStore/TMTContext.h>
+#include <Storages/Remote/AzureRemoteObjectStore.h>
+#include <Storages/Remote/RemoteGCManager.h>
 #include <Storages/S3/S3Common.h>
 #include <Storages/S3/S3GCManager.h>
 #include <TiDB/Etcd/Client.h>
@@ -164,7 +167,9 @@ TMTContext::TMTContext(
 
 void TMTContext::initS3GCManager(const TiFlashRaftProxyHelper * proxy_helper)
 {
-    if (S3::ClientFactory::instance().isEnabled() && !context.getSharedContextDisagg()->isDisaggregatedComputeMode())
+    const bool s3_enabled = S3::ClientFactory::instance().isEnabled();
+    const bool azure_enabled = Azure::ClientFactory::instance().isEnabled();
+    if ((s3_enabled || azure_enabled) && !context.getSharedContextDisagg()->isDisaggregatedComputeMode())
     {
         kvstore->fetchProxyConfig(proxy_helper);
         if (kvstore->getProxyConfigSummary().valid)
@@ -196,41 +201,55 @@ void TMTContext::initS3GCManager(const TiFlashRaftProxyHelper * proxy_helper)
         }
         s3gc_owner->campaignOwner(); // start campaign
         s3lock_client = std::make_shared<S3::S3LockClient>(cluster.get(), s3gc_owner);
-
         LOG_INFO(Logger::get(), "Build s3lock client success");
-        S3::S3GCConfig remote_gc_config;
+        if (s3_enabled)
         {
-            Int64 gc_method_int = context.getSettingsRef().remote_gc_method;
-            if (gc_method_int == 1)
+            S3::S3GCConfig remote_gc_config;
             {
-                remote_gc_config.method = S3::S3GCMethod::Lifecycle;
-                LOG_INFO(Logger::get(), "Using remote_gc_method={}", magic_enum::enum_name(remote_gc_config.method));
+                Int64 gc_method_int = context.getSettingsRef().remote_gc_method;
+                if (gc_method_int == 1)
+                {
+                    remote_gc_config.method = S3::S3GCMethod::Lifecycle;
+                    LOG_INFO(Logger::get(), "Using remote_gc_method={}", magic_enum::enum_name(remote_gc_config.method));
+                }
+                else if (gc_method_int == 2)
+                {
+                    remote_gc_config.method = S3::S3GCMethod::ScanThenDelete;
+                    LOG_INFO(Logger::get(), "Using remote_gc_method={}", magic_enum::enum_name(remote_gc_config.method));
+                }
+                else
+                {
+                    LOG_WARNING(
+                        Logger::get(),
+                        "Unknown remote gc method from settings, using default method, value={} remote_gc_method={}",
+                        gc_method_int,
+                        magic_enum::enum_name(remote_gc_config.method));
+                }
             }
-            else if (gc_method_int == 2)
-            {
-                remote_gc_config.method = S3::S3GCMethod::ScanThenDelete;
-                LOG_INFO(Logger::get(), "Using remote_gc_method={}", magic_enum::enum_name(remote_gc_config.method));
-            }
-            else
-            {
-                LOG_WARNING(
-                    Logger::get(),
-                    "Unknown remote gc method from settings, using default method, value={} remote_gc_method={}",
-                    gc_method_int,
-                    magic_enum::enum_name(remote_gc_config.method));
-            }
+            remote_gc_config.interval_seconds = context.getSettingsRef().remote_gc_interval_seconds;
+            remote_gc_config.verify_locks = context.getSettingsRef().remote_gc_verify_consistency > 0;
+            S3::ClientFactory::instance().gc_method = remote_gc_config.method;
+            s3gc_manager = std::make_unique<S3::S3GCManagerService>(
+                context,
+                cluster->pd_client,
+                s3gc_owner,
+                s3lock_client,
+                remote_gc_config);
+            return;
         }
-        // TODO: make it reloadable
+
+        if (context.getSettingsRef().remote_gc_method == 1)
+            LOG_WARNING(Logger::get(), "remote_gc_method=Lifecycle is not supported for Azure; forcing ScanThenDelete");
+
+        RemoteGCConfig remote_gc_config;
         remote_gc_config.interval_seconds = context.getSettingsRef().remote_gc_interval_seconds;
-        remote_gc_config.verify_locks = context.getSettingsRef().remote_gc_verify_consistency > 0;
-        // set the gc_method so that S3LockService can set tagging when create delmark
-        S3::ClientFactory::instance().gc_method = remote_gc_config.method;
-        s3gc_manager = std::make_unique<S3::S3GCManagerService>(
+        remote_gc_manager = std::make_unique<RemoteGCManagerService>(
             context,
-            cluster->pd_client,
             s3gc_owner,
-            s3lock_client,
+            std::make_shared<AzureRemoteObjectStore>(),
             remote_gc_config);
+
+        LOG_INFO(Logger::get(), "Build remote gc manager for Azure backend success");
     }
 }
 
@@ -293,6 +312,13 @@ void TMTContext::shutdown()
         s3gc_manager->shutdown();
         s3gc_manager = nullptr;
         LOG_INFO(Logger::get(), "S3GCManager shutdown complete");
+    }
+
+    if (remote_gc_manager)
+    {
+        remote_gc_manager->shutdown();
+        remote_gc_manager = nullptr;
+        LOG_INFO(Logger::get(), "RemoteGCManager shutdown complete");
     }
 
     if (s3lock_client)

@@ -1,0 +1,342 @@
+-- Using compiler:
+Apple clang version 17.0.0 (clang-1700.6.3.2)
+Target: arm64-apple-darwin25.3.0
+Thread model: posix
+InstalledDir: /Library/Developer/CommandLineTools/usr/bin
+-- Using linker: ld
+-- Using archiver: <default>
+-- Using ranlib: <default>
+-- Using objcopy: <default>
+Using ccache: no (Could not find find ccache. To significantly reduce compile times for the 2nd, 3rd, etc. build, it is highly recommended to install ccache. To suppress this message, run cmake with -DENABLE_CCACHE=0)
+-- CMAKE_BUILD_TYPE: DEBUG
+-- Enable clang thread safety analysis flag: -Wthread-safety -D_LIBCPP_ENABLE_THREAD_SAFETY_ANNOTATIONS.
+-- Building for: Darwin-25.3.0 arm64  ; USE_STATIC_LIBRARIES=ON MAKE_STATIC_LIBRARIES=ON UNBUNDLED=OFF
+-- Using ssl=1 gmssl=OFF: /Users/tennix/Code/pingcap/tiflash-azure-blob/contrib/boringssl/include : ssl;crypto
+-- Using Boost: /Users/tennix/Code/pingcap/tiflash-azure-blob/contrib/boost : boost_internal,boost_internal,boost_internal
+-- Using zlib: /Users/tennix/Code/pingcap/tiflash-azure-blob/contrib/zlib-ng;/Users/tennix/Code/pingcap/tiflash-azure-blob/cmake-build-debug/contrib/zlib-ng : zlibstatic
+-- Using zstd: /Users/tennix/Code/pingcap/tiflash-azure-blob/contrib/zstd/lib : /opt/homebrew/lib/libzstd.a
+-- Using Poco: /Users/tennix/Code/pingcap/tiflash-azure-blob/contrib/poco/Foundation/include/;/Users/tennix/Code/pingcap/tiflash-azure-blob/contrib/poco/Util/include/;/Users/tennix/Code/pingcap/tiflash-azure-blob/contrib/zlib-ng/;/Users/tennix/Code/pingcap/tiflash-azure-blob/cmake-build-debug/contrib/zlib-ng/ : PocoFoundation,PocoUtil,PocoNet,PocoNetSSL,PocoData,,PocoMongoDB; MongoDB=1, DataODBC=, NetSSL=1
+-- Using lz4: /Users/tennix/Code/pingcap/tiflash-azure-blob/contrib/lz4/lib : /opt/homebrew/lib/liblz4.a
+-- Using sparsehash: /Users/tennix/Code/pingcap/tiflash-azure-blob/contrib/libsparsehash
+-- Using rt: apple_rt
+-- Using re2: /Users/tennix/Code/pingcap/tiflash-azure-blob/contrib/re2 : re2;  : re2_st
+-- Using protobuf:  :  : /Users/tennix/Code/pingcap/tiflash-azure-blob/contrib/protobuf/src, libprotobuf, $<TARGET_FILE:protoc>
+-- Using gRPC: 1 :  : /Users/tennix/Code/pingcap/tiflash-azure-blob/contrib/grpc/include, grpc;grpc++, $<TARGET_FILE:grpc_cpp_plugin>
+-- Using kvproto: /Users/tennix/Code/pingcap/tiflash-azure-blob/contrib/kvproto/cpp
+-- Using tipb: /Users/tennix/Code/pingcap/tiflash-azure-blob/contrib/tipb/cpp
+-- Using curl: 1 : /Users/tennix/Code/pingcap/tiflash-azure-blob/contrib/curl/include, libcurl
+-- Using prometheus: /Users/tennix/Code/pingcap/tiflash-azure-blob/contrib/prometheus-cpp
+-- Using tiflash-proxy: USE_INTERNAL_TIFLASH_PROXY:TRUE, headers:/Users/tennix/Code/pingcap/tiflash-azure-blob/contrib/tiflash-proxy/raftstore-proxy/ffi/src, lib:libtiflash_proxy, ENABLE_NEXT_GEN:OFF
+CMake Deprecation Warning at contrib/xxHash/cmake_unofficial/CMakeLists.txt:8 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+-- Using cityhash: /Users/tennix/Code/pingcap/tiflash-azure-blob/contrib/libcityhash/include : cityhash
+-- Using farmhash:  : farmhash
+-- Using metrohash:  : metrohash
+-- Using btrie:  : btrie
+-- Using double-conversion: /Users/tennix/Code/pingcap/tiflash-azure-blob/contrib/double-conversion : double-conversion
+-- Using unwind=:  : 
+-- Using jemalloc=1, enable profile=ON: jemalloc
+-- Using cctz: /Users/tennix/Code/pingcap/tiflash-azure-blob/contrib/cctz/include : cctz
+CMake Deprecation Warning at contrib/double-conversion/CMakeLists.txt:1 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Deprecation Warning at contrib/zlib-ng/CMakeLists.txt:1 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+-- Using CMake version 4.1.1
+-- ZLIB_HEADER_VERSION: 1.2.11
+-- ZLIBNG_HEADER_VERSION: 2.0.6
+-- Arch detected: 'aarch64'
+-- Basearch of 'aarch64' has been detected as: 'arm'
+-- Architecture supports unaligned reads
+-- Architecture supports unaligned reads of > 4 bytes
+-- Architecture-specific source files: arch/arm/armfeature.c;arch/arm/crc32_acle.c;arch/arm/insert_string_acle.c;arch/arm/adler32_neon.c;arch/arm/chunkset_neon.c;arch/arm/slide_neon.c
+-- The following features have been enabled:
+
+ * CMAKE_BUILD_TYPE, Build type: DEBUG (selected)
+ * WITH_GZFILEOP, Compile with support for gzFile related functions
+ * ZLIB_COMPAT, Compile with zlib compatible API
+ * WITH_OPTIM, Build with optimisation
+ * WITH_NEW_STRATEGIES, Use new strategies
+ * WITH_UNALIGNED, Support unaligned reads on platforms that support it
+ * WITH_ACLE, Build with ACLE
+ * WITH_NEON, Build with NEON intrinsics
+ * ACLE_CRC, Support ACLE optimized CRC hash generation, using "-march=armv8-a+crc"
+ * NEON_ADLER32, Support NEON instructions in adler32, using "-march=armv8-a+simd"
+ * NEON_SLIDEHASH, Support NEON instructions in slide_hash, using "-march=armv8-a+simd"
+
+-- The following features have been disabled:
+
+ * ZLIB_ENABLE_TESTS, Build test binaries
+ * ZLIB_DUAL_LINK, Dual link tests against system zlib
+ * WITH_FUZZERS, Build test/fuzz
+ * WITH_NATIVE_INSTRUCTIONS, Instruct the compiler to use the full instruction set on this host (gcc/clang -march=native)
+ * WITH_MAINTAINER_WARNINGS, Build with project maintainer warnings
+ * WITH_CODE_COVERAGE, Enable code coverage reporting
+ * WITH_INFLATE_STRICT, Build with strict inflate distance checking
+ * WITH_INFLATE_ALLOW_INVALID_DIST, Build with zero fill for inflate invalid distances
+ * INSTALL_UTILS, Copy minigzip and minideflate during install
+
+CMake Deprecation Warning at contrib/boringssl-cmake/CMakeLists.txt:7 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Deprecation Warning at contrib/poco/CMakeLists.txt:11 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+-- Poco package version: 2.0.0
+-- Using OpenSSL from /Users/tennix/Code/pingcap/tiflash-azure-blob/contrib/boringssl
+-- Building static libraries
+-- Building without tests
+-- Building without samples
+-- Build with using external sqlite, libz, pcre, expat ...
+-- CMake 4.1.1 successfully configured Poco using Ninja generator
+-- Installation target path: /usr/local
+-- 
+-- Generated with config types: RelWithDebInfo;Debug;Release;MinSizeRel;ASan;UBSan;TSan
+-- Setting Poco build type - DEBUG
+-- 
+-- C_FLAGS:  = -Wthread-safety  -pipe -march=armv8+crc+simd -fno-omit-frame-pointer  -Wall -Wno-unused-command-line-argument   -Wno-sign-compare -fno-strict-aliasing -Wno-unknown-pragmas
+-- CMAKE_C_FLAGS_DEBUG:=-g -g3 -ggdb3 -O0 -fverbose-asm -fno-inline    -D_DEBUG
+-- CMAKE_C_FLAGS_RELEASE:=-O3 -DNDEBUG
+-- CMAKE_C_FLAGS_MINSIZEREL:=-Os -DNDEBUG
+-- CMAKE_C_FLAGS_RELWITHDEBINFO:=-O2 -g -DNDEBUG -O3 
+-- 
+-- 
+-- CXX_FLAGS:= -Wthread-safety  -pipe -march=armv8+crc+simd  -fno-omit-frame-pointer  -Wall -Wno-unused-command-line-argument  -Wnon-virtual-dtor  -Wno-old-style-cast -Wno-sign-compare  -fno-strict-aliasing -Wno-unknown-pragmas -Wno-non-virtual-dtor
+-- CMAKE_CXX_FLAGS_DEBUG:=-g -g3 -ggdb3 -O0 -fverbose-asm -fno-inline  -D_DEBUG
+-- CMAKE_CXX_FLAGS_RELEASE:=-O3 -DNDEBUG
+-- CMAKE_CXX_FLAGS_MINSIZEREL:=-Os -DNDEBUG
+-- CMAKE_CXX_FLAGS_RELWITHDEBINFO:=-O2 -g -DNDEBUG -O3 
+-- Building: XML
+-- Building: JSON
+-- Building: MongoDB
+-- Building: Util
+-- Building: Net
+-- Building: NetSSL_OpenSSL
+-- Building: Crypto
+-- Building: Data
+CMake Deprecation Warning at contrib/abseil-cpp/CMakeLists.txt:22 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Deprecation Warning at contrib/grpc/CMakeLists.txt:25 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Deprecation Warning at contrib/grpc/third_party/cares/cares/CMakeLists.txt:1 (CMAKE_MINIMUM_REQUIRED):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+    //gpr_log(GPR_DEBUG, "cannot set inq fd=%d errno=%d", tcp->fd, errno);
+-- grpc patch have been applied: 0
+CMake Deprecation Warning at contrib/kvproto/cpp/CMakeLists.txt:3 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+-- .pb.h, .pb.cc of kvproto are generated under /Users/tennix/Code/pingcap/tiflash-azure-blob/cmake-build-debug/contrib/kvproto/cpp/kvproto
+CMake Deprecation Warning at contrib/tipb/cpp/CMakeLists.txt:1 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+-- .pb.h, .pb.cc of tipb are generated under /Users/tennix/Code/pingcap/tiflash-azure-blob/cmake-build-debug/contrib/tipb/cpp/tipb
+CMake Deprecation Warning at contrib/etcd/CMakeLists.txt:3 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+-- .pb.h, .pb.cc of etcd are generated under /Users/tennix/Code/pingcap/tiflash-azure-blob/cmake-build-debug/contrib/etcd/etcd
+-- proxy's jemalloc is disabled (AppleOS)
+-- Using tiflash-proxy source dir: /Users/tennix/Code/pingcap/tiflash-azure-blob/contrib/tiflash-proxy, make command: ;make;debug
+-- Using rust env for tiflash-proxy: PROTOC=$<TARGET_FILE:protoc>;PROTOC_INCLUDE=/Users/tennix/Code/pingcap/tiflash-azure-blob/contrib/protobuf/src;CMAKE=/opt/homebrew/bin/cmake;CFLAGS=-w;CXXFLAGS=-w;CMAKE_POLICY_VERSION_MINIMUM=3.5;CARGO_TARGET_DIR=/Users/tennix/Code/pingcap/tiflash-azure-blob/cmake-build-debug/contrib/tiflash-proxy-cmake
+CMake Warning at contrib/jemalloc-cmake/CMakeLists.txt:2 (message):
+  jemalloc support on non-linux is EXPERIMENTAL
+
+
+-- jemalloc malloc_conf: oversize_threshold:0,muzzy_decay_ms:5000,dirty_decay_ms:5000
+-- curl version=[7.81.0-DEV]
+-- Enabled features: SSL IPv6 unixsockets libz AsynchDNS Largefile alt-svc HSTS NTLM HTTPS-proxy
+-- Enabled protocols: DICT FILE FTP FTPS GOPHER GOPHERS HTTP HTTPS IMAP IMAPS MQTT POP3 POP3S RTSP SMB SMBS SMTP SMTPS TELNET TFTP
+-- Enabled SSL backends: OpenSSL
+CMake Deprecation Warning at contrib/prometheus-cpp-cmake/CMakeLists.txt:10 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+-- The following features have been enabled:
+
+ * CMAKE_BUILD_TYPE, Build type: DEBUG (selected)
+ * WITH_GZFILEOP, Compile with support for gzFile related functions
+ * ZLIB_COMPAT, Compile with zlib compatible API
+ * WITH_OPTIM, Build with optimisation
+ * WITH_NEW_STRATEGIES, Use new strategies
+ * WITH_UNALIGNED, Support unaligned reads on platforms that support it
+ * WITH_ACLE, Build with ACLE
+ * WITH_NEON, Build with NEON intrinsics
+ * ACLE_CRC, Support ACLE optimized CRC hash generation, using "-march=armv8-a+crc"
+ * NEON_ADLER32, Support NEON instructions in adler32, using "-march=armv8-a+simd"
+ * NEON_SLIDEHASH, Support NEON instructions in slide_hash, using "-march=armv8-a+simd"
+ * Pull, support for pulling metrics
+ * Push, support for pushing metrics to a push-gateway
+ * Compression, support for zlib compression of metrics
+
+-- The following OPTIONAL packages have been found:
+
+ * Perl
+
+-- The following REQUIRED packages have been found:
+
+ * Threads
+ * civetweb-3rdparty
+
+-- The following features have been disabled:
+
+ * ZLIB_ENABLE_TESTS, Build test binaries
+ * ZLIB_DUAL_LINK, Dual link tests against system zlib
+ * WITH_FUZZERS, Build test/fuzz
+ * WITH_NATIVE_INSTRUCTIONS, Instruct the compiler to use the full instruction set on this host (gcc/clang -march=native)
+ * WITH_MAINTAINER_WARNINGS, Build with project maintainer warnings
+ * WITH_CODE_COVERAGE, Enable code coverage reporting
+ * WITH_INFLATE_STRICT, Build with strict inflate distance checking
+ * WITH_INFLATE_ALLOW_INVALID_DIST, Build with zero fill for inflate invalid distances
+ * INSTALL_UTILS, Copy minigzip and minideflate during install
+
+-- The following OPTIONAL packages have not been found:
+
+ * Cygwin
+ * APR
+ * Apache2
+
+CMake Deprecation Warning at contrib/benchmark/CMakeLists.txt:1 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+-- git version: v1.6.0 normalized to 1.6.0
+-- Version: 1.6.0
+-- Performing Test HAVE_THREAD_SAFETY_ATTRIBUTES -- failed to compile
+-- Performing Test HAVE_STD_REGEX -- success
+-- Performing Test HAVE_GNU_POSIX_REGEX -- failed to compile
+-- Performing Test HAVE_POSIX_REGEX -- success
+-- Performing Test HAVE_STEADY_CLOCK -- success
+    if (httpOutcome.GetResult()->GetResponseBody().peek() != std::char_traits<char>::eof())
+    if (httpOutcome.GetResult()->GetResponseBody().peek() != std::char_traits<char>::eof())
+    else if (!httpResponse->GetResponseBody() || httpResponse->GetResponseBody().peek() == std::char_traits<char>::eof())
+-- aws patch have been applied, patch=0
+        // ignore error logging for HEAD request with 404 response code, ususally it is caused by determining whether the object exists or not.
+-- aws patch have been applied, patch=0
+    AWS_LOGSTREAM_DEBUG(LOG_TAG, "Encountered enum member " << value << " which is not modeled in your clients. You should update your clients when you get a chance.");
+-- aws patch have been applied, patch=0
+    // Alibaba cloud OSS specific. "Tag" and "Prefix" are directly under the rule node.
+-- aws patch have been applied, patch=0
+-- Adding -Og to compile flag
+-- Tests are enabled
+-- Failpoints are enabled
+-- Set jemalloc narenas OFF
+-- [*] add compile options `-march=armv8-a+simd` to sources `aor_sources`
+-- Link jemalloc: jemalloc
+-- [*] add compile options `-march=armv8-a+simd` to sources `src/mem_utils_asimd.cpp`
+-- [*] add compile options `-march=armv8-a+simd+crypto` to sources `src/crc64_sse2_asimd.cpp`
+-- 
+ Properties for TARGET tiflash:
+   tiflash.BUILD_RPATH = "@executable_path/;@executable_path/../../../contrib/tiflash-proxy-cmake/debug/"
+   tiflash.INSTALL_RPATH = "@executable_path/"
+
+-- Using gtest:  : gtest_main
+CMake Warning at contrib/googletest/googletest/CMakeLists.txt:47 (project):
+  VERSION keyword not followed by a value or was followed by a value that
+  expanded to nothing.
+
+
+CMake Deprecation Warning at contrib/googletest/googletest/CMakeLists.txt:49 (cmake_minimum_required):
+  Compatibility with CMake < 3.10 will be removed from a future version of
+  CMake.
+
+  Update the VERSION argument <min> value.  Or, use the <min>...<max> syntax
+  to tell CMake that the project requires at least <min> but has been updated
+  to work with policies introduced by <max> or earlier.
+
+
+CMake Warning (dev) at contrib/googletest/googletest/cmake/internal_utils.cmake:239 (find_package):
+  Policy CMP0148 is not set: The FindPythonInterp and FindPythonLibs modules
+  are removed.  Run "cmake --help-policy CMP0148" for policy details.  Use
+  the cmake_policy command to set the policy and suppress this warning.
+
+Call Stack (most recent call first):
+  contrib/googletest/googletest/CMakeLists.txt:84 (include)
+This warning is for project developers.  Use -Wno-dev to suppress it.
+
+-- Will build TiFlash v9.0.0-beta.2.pre-126-g661e9b5887
+-- Compiler C   = /usr/bin/cc  -Wthread-safety  -pipe -march=armv8+crc+simd -fno-omit-frame-pointer  -Wall -Wno-unused-command-line-argument   -g -g3 -ggdb3 -O0 -fverbose-asm -fno-inline 
+-- Compiler CXX = /usr/bin/c++  -Wthread-safety  -pipe -march=armv8+crc+simd  -fno-omit-frame-pointer  -Wall -Wno-unused-command-line-argument  -Wnon-virtual-dtor  -g -g3 -ggdb3 -O0 -fverbose-asm -fno-inline 
+-- Linker Flags =  -fuse-ld=ld 
+-- Configuring done (13.2s)
+-- Generating done (8.0s)
+-- Build files have been written to: /Users/tennix/Code/pingcap/tiflash-azure-blob/cmake-build-debug

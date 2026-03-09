@@ -20,6 +20,7 @@
 #include <Poco/Path.h>
 #include <Storages/DeltaMerge/File/DMFile.h>
 #include <Storages/Page/PageUtil.h>
+#include <Storages/Remote/RemotePath.h>
 #include <Storages/S3/S3Common.h>
 #include <Storages/S3/S3Filename.h>
 #include <aws/s3/model/CommonPrefix.h>
@@ -129,8 +130,9 @@ DMFilePtr DMFile::restore(
     UInt64 meta_version,
     KeyspaceID keyspace_id)
 {
-    auto is_s3_file = S3::S3FilenameView::fromKeyWithPrefix(parent_path).isDataFile();
-    if (!is_s3_file)
+    auto remote_path = parseRemotePath(parent_path);
+    auto is_remote_file = remote_path.has_value();
+    if (!is_remote_file)
     {
         // Unrecognized xx:// protocol.
         RUNTIME_CHECK_MSG(parent_path.find("://") == std::string::npos, "Unsupported protocol in path {}", parent_path);
@@ -151,7 +153,7 @@ DMFilePtr DMFile::restore(
         /*configuration_*/ std::nullopt,
         /*version_*/ STORAGE_FORMAT_CURRENT.dm_file,
         /*keyspace_id_*/ keyspace_id));
-    if (is_s3_file || Poco::File(dmfile->metav2Path(/* meta_version= */ 0)).exists())
+    if (is_remote_file || Poco::File(dmfile->metav2Path(/* meta_version= */ 0)).exists())
     {
         // Always use meta_version=0 when checking whether we should treat it as metav2.
         // However, when reading actual meta data, we will read according to specified
@@ -485,14 +487,15 @@ std::vector<String> DMFile::listFilesForUpload() const
     return fnames;
 }
 
-void DMFile::switchToRemote(const S3::DMFileOID & oid) const
+void DMFile::switchToRemote(RemoteScheme scheme, const S3::DMFileOID & oid) const
 {
     RUNTIME_CHECK(useMetaV2());
     RUNTIME_CHECK(getStatus() == DMFileStatus::READABLE);
 
     auto local_path = path();
     // Update the parent_path so that it will read data from remote storage.
-    meta->parent_path = S3::S3Filename::fromTableID(oid.store_id, oid.keyspace_id, oid.table_id).toFullKeyWithPrefix();
+    const auto key = S3::S3Filename::fromTableID(oid.store_id, oid.keyspace_id, oid.table_id).toFullKey();
+    meta->parent_path = formatRemotePath(scheme, key);
 
     // Remove local directory.
     std::filesystem::remove_all(local_path);

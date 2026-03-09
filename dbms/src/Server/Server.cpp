@@ -93,6 +93,8 @@
 #include <Storages/KVStore/TiKVHelpers/PDTiKVClient.h>
 #include <Storages/Page/V3/Universal/UniversalPageStorage.h>
 #include <Storages/PathCapacityMetrics.h>
+#include <Storages/AzureBlob/AzureClientFactory.h>
+#include <Storages/Remote/RemotePath.h>
 #include <Storages/S3/FileCache.h>
 #include <Storages/S3/S3Common.h>
 #include <Storages/System/attachSystemTables.h>
@@ -635,12 +637,23 @@ try
         storage_config.s3_config.enable(/*check_requirements*/ false, log);
     }
 
+    if (!storage_config.azure_config.endpoint.empty())
+    {
+        storage_config.azure_config.enable(/*check_requirements*/ true, log);
+    }
+    else if (disagg_opt.mode == DisaggregatedMode::Compute && disagg_opt.use_autoscaler)
+    {
+        storage_config.azure_config.enable(/*check_requirements*/ false, log);
+    }
+
+    const bool remote_store_enabled = storage_config.s3_config.isS3Enabled() || storage_config.azure_config.isAzureEnabled();
+
     if (storage_config.format_version != 0)
     {
-        if (storage_config.s3_config.isS3Enabled() && !isStorageFormatForDisagg(storage_config.format_version))
+        if (remote_store_enabled && !isStorageFormatForDisagg(storage_config.format_version))
         {
             auto message = fmt::format(
-                "'storage.format_version' must be set to {} when S3 is enabled!",
+                "'storage.format_version' must be set to {} when remote storage is enabled!",
                 getStorageFormatsForDisagg());
             LOG_ERROR(log, message);
             throw Exception(ErrorCodes::INVALID_CONFIG_PARAMETER, message);
@@ -650,12 +663,10 @@ try
     }
     else
     {
-        if (storage_config.s3_config.isS3Enabled())
+        if (remote_store_enabled)
         {
-            // If the user does not explicitly set format_version in the config file but
-            // enables S3, then we set up a proper format version to support S3.
             setStorageFormat(DEFAULT_STORAGE_FORMAT_FOR_DISAGG.identifier);
-            LOG_INFO(log, "Using format_version={} (infer by S3 is enabled).", STORAGE_FORMAT_CURRENT.identifier);
+            LOG_INFO(log, "Using format_version={} (infer by remote storage enabled).", STORAGE_FORMAT_CURRENT.identifier);
         }
         else
         {
@@ -665,11 +676,11 @@ try
     }
 
     // sanitize check for disagg mode
-    if (storage_config.s3_config.isS3Enabled())
+    if (remote_store_enabled)
     {
         if (disagg_opt.mode == DisaggregatedMode::None)
         {
-            const String message = "'flash.disaggregated_mode' must be set when S3 is enabled!";
+            const String message = "'flash.disaggregated_mode' must be set when remote storage is enabled!";
             LOG_ERROR(log, message);
             throw Exception(ErrorCodes::INVALID_CONFIG_PARAMETER, message);
         }
@@ -734,19 +745,28 @@ try
     // 2. path pool
     // 3. TMTContext
 
+    const bool s3_enabled = storage_config.s3_config.isS3Enabled();
+    const bool azure_enabled = storage_config.azure_config.isAzureEnabled();
     LOG_INFO(
         log,
-        "disaggregated_mode={} use_autoscaler={} enable_s3={}",
+        "disaggregated_mode={} use_autoscaler={} enable_s3={} enable_azure={}",
         magic_enum::enum_name(global_context->getSharedContextDisagg()->disaggregated_mode),
         disagg_opt.use_autoscaler,
-        storage_config.s3_config.isS3Enabled());
+        s3_enabled,
+        azure_enabled);
 
-    if (storage_config.s3_config.isS3Enabled())
+    if (s3_enabled)
         S3::ClientFactory::instance().init(storage_config.s3_config);
+    if (azure_enabled)
+        Azure::ClientFactory::instance().init(storage_config.azure_config);
 
-    global_context->getSharedContextDisagg()->initRemoteDataStore(
-        global_context->getFileProvider(),
-        storage_config.s3_config.isS3Enabled());
+    std::optional<RemoteScheme> remote_scheme;
+    if (azure_enabled)
+        remote_scheme = RemoteScheme::AzureBlob;
+    else if (s3_enabled)
+        remote_scheme = RemoteScheme::S3;
+
+    global_context->getSharedContextDisagg()->initRemoteDataStore(global_context->getFileProvider(), remote_scheme);
 
     const auto is_disagg_compute_mode = global_context->getSharedContextDisagg()->isDisaggregatedComputeMode();
     const auto is_disagg_storage_mode = global_context->getSharedContextDisagg()->isDisaggregatedStorageMode();
@@ -1039,11 +1059,11 @@ try
 
         global_context->getTMTContext().reloadConfig(config());
         // setup the kv cluster for disagg compute node fetching config
+        auto & tmt = global_context->getTMTContext();
         if (S3::ClientFactory::instance().isEnabled())
-        {
-            auto & tmt = global_context->getTMTContext();
             S3::ClientFactory::instance().setKVCluster(tmt.getKVCluster());
-        }
+        if (Azure::ClientFactory::instance().isEnabled())
+            Azure::ClientFactory::instance().setKVCluster(tmt.getKVCluster());
     }
     LOG_INFO(log, "Init S3 GC Manager");
     global_context->getTMTContext().initS3GCManager(proxy_machine.getProxyHelper());

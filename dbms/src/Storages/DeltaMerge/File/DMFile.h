@@ -23,6 +23,7 @@
 #include <Storages/DeltaMerge/File/DMFileV3IncrementWriter_fwd.h>
 #include <Storages/DeltaMerge/File/DMFile_fwd.h>
 #include <Storages/FormatVersion.h>
+#include <Storages/Remote/RemotePath.h>
 #include <Storages/S3/S3Filename.h>
 #include <TiDB/Schema/TiDB.h>
 #include <common/logger_useful.h>
@@ -205,7 +206,7 @@ public:
     bool useMetaV2() const { return meta->format_version == DMFileFormat::V3; }
 
     std::vector<String> listFilesForUpload() const;
-    void switchToRemote(const S3::DMFileOID & oid) const;
+    void switchToRemote(RemoteScheme scheme, const S3::DMFileOID & oid) const;
 
     UInt32 metaVersion() const { return meta->metaVersion(); }
 

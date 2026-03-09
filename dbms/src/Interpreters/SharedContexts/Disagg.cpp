@@ -13,6 +13,7 @@
 // limitations under the License.
 
 #include <Interpreters/Context.h>
+#include <Storages/DeltaMerge/Remote/DataStore/DataStoreAzure.h>
 #include <Interpreters/SharedContexts/Disagg.h>
 #include <Storages/DeltaMerge/Remote/DataStore/DataStoreS3.h>
 #include <Storages/DeltaMerge/Remote/RNLocalPageCache.h>
@@ -111,13 +112,25 @@ void SharedContextDisagg::initWriteNodeSnapManager()
     wn_snapshot_manager = std::make_shared<DM::Remote::WNDisaggSnapshotManager>(global_context.getBackgroundPool());
 }
 
-void SharedContextDisagg::initRemoteDataStore(const FileProviderPtr & file_provider, bool s3_enabled)
+void SharedContextDisagg::initRemoteDataStore(const FileProviderPtr & file_provider, std::optional<RemoteScheme> remote_scheme)
 {
-    if (!s3_enabled)
+    if (!remote_scheme.has_value())
         return;
 
-    // Now only S3 data store is supported
-    remote_data_store = std::make_shared<DM::Remote::DataStoreS3>(file_provider);
+    switch (remote_scheme.value())
+    {
+    case RemoteScheme::S3:
+        remote_data_store = std::make_shared<DM::Remote::DataStoreS3>(file_provider);
+        break;
+    case RemoteScheme::AzureBlob:
+        remote_data_store = std::make_shared<DM::Remote::DataStoreAzure>(file_provider);
+        break;
+    }
+}
+
+void SharedContextDisagg::initRemoteDataStore(const FileProviderPtr & file_provider, bool s3_enabled)
+{
+    initRemoteDataStore(file_provider, s3_enabled ? std::optional<RemoteScheme>(RemoteScheme::S3) : std::nullopt);
 }
 
 void SharedContextDisagg::initFastAddPeerContext(UInt64 fap_concur)

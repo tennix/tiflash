@@ -23,8 +23,10 @@
 #include <IO/FileProvider/FileProvider.h>
 #include <Poco/File.h>
 #include <Poco/Path.h>
+#include <Storages/AzureBlob/AzureRandomAccessFile.h>
+#include <Storages/AzureBlob/AzureWritableFile.h>
 #include <Storages/KVStore/FFI/FileEncryption.h>
-#include <Storages/S3/S3Filename.h>
+#include <Storages/Remote/RemotePath.h>
 #include <Storages/S3/S3RandomAccessFile.h>
 #include <Storages/S3/S3WritableFile.h>
 #include <common/likely.h>
@@ -39,8 +41,17 @@ RandomAccessFilePtr FileProvider::newRandomAccessFile(
     int flags) const
 {
     // S3 file always does not encrypt.
-    if (auto view = S3::S3FilenameView::fromKeyWithPrefix(file_path_); view.isValid())
-        return S3::S3RandomAccessFile::create(view.toFullKey());
+    if (auto remote = parseRemotePath(file_path_); remote)
+    {
+        switch (remote->scheme)
+        {
+        case RemoteScheme::S3:
+            return S3::S3RandomAccessFile::create(remote->key);
+        case RemoteScheme::AzureBlob:
+            return Azure::AzureRandomAccessFile::create(remote->key);
+        }
+        __builtin_unreachable();
+    }
 
     // Unrecognized xx:// protocol.
     RUNTIME_CHECK_MSG(file_path_.find("://") == std::string::npos, "Unsupported protocol in path {}", file_path_);
@@ -64,8 +75,17 @@ WritableFilePtr FileProvider::newWritableFile(
     const SpillLimiterPtr & spill_limiter_) const
 {
     // S3 file always does not encrypt.
-    if (auto view = S3::S3FilenameView::fromKeyWithPrefix(file_path_); view.isValid())
-        return S3::S3WritableFile::create(view.toFullKey());
+    if (auto remote = parseRemotePath(file_path_); remote)
+    {
+        switch (remote->scheme)
+        {
+        case RemoteScheme::S3:
+            return S3::S3WritableFile::create(remote->key);
+        case RemoteScheme::AzureBlob:
+            return Azure::AzureWritableFile::create(remote->key);
+        }
+        __builtin_unreachable();
+    }
 
     // Unrecognized xx:// protocol.
     RUNTIME_CHECK_MSG(file_path_.find("://") == std::string::npos, "Unsupported protocol in path {}", file_path_);

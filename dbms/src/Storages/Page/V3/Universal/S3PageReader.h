@@ -15,6 +15,7 @@
 #pragma once
 
 #include <Common/Allocator.h>
+#include <IO/FileProvider/FileProvider_fwd.h>
 #include <Storages/Page/Page.h>
 #include <Storages/Page/V3/BlobStore.h>
 #include <Storages/Page/V3/PageEntry.h>
@@ -42,9 +43,9 @@ using UniversalPageIdAndEntry = std::pair<UniversalPageId, PS::V3::PageEntryV3>;
 using UniversalPageIdAndEntries = std::vector<UniversalPageIdAndEntry>;
 
 /**
- * Used to read checkpoint data from S3 according to the specified checkpoint info(including file_id, offset and size) in `PageEntry`.
+ * Used to read checkpoint data from remote storage according to the specified checkpoint info(including file_id, offset and size) in `PageEntry`.
  */
-class S3PageReader : private Allocator<false>
+class RemotePageReader : private Allocator<false>
 {
 public:
     enum class ReuseStat
@@ -82,13 +83,16 @@ public:
         }
     };
 
-    S3PageReader() = default;
+    RemotePageReader() = default;
+    explicit RemotePageReader(FileProviderPtr file_provider_)
+        : file_provider(file_provider_)
+    {}
 
     Page read(const UniversalPageIdAndEntry & page_id_and_entry);
     // Give an S3RandomAccessFile, try read from current cursor of this file if possible,
     // otherwise create a new one and seek from the beginning.
     // Returns the S3RandomAccessFile we eventually read from, for later use.
-    std::tuple<Page, ReadBufferFromRandomAccessFilePtr, ReuseStat> readFromS3File(
+    std::tuple<Page, ReadBufferFromRandomAccessFilePtr, ReuseStat> readFromRemoteFile(
         const UniversalPageIdAndEntry & page_id_and_entry,
         ReadBufferFromRandomAccessFilePtr file_buf,
         size_t prefetch_size);
@@ -99,7 +103,11 @@ public:
     // return two page_maps, the first contains the whole page for given page id which is used to update local cache,
     // the second just contains read fields data.
     std::pair<UniversalPageMap, UniversalPageMap> read(FieldReadInfos & to_read);
+
+private:
+    FileProviderPtr file_provider;
 };
 
+using S3PageReader = RemotePageReader;
 using S3PageReaderPtr = std::unique_ptr<S3PageReader>;
 } // namespace DB::PS::V3

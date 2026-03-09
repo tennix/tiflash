@@ -898,6 +898,106 @@ root = "root123"
 }
 CATCH
 
+TEST_F(StorageConfigTest, AzureConfigParseDefaults)
+try
+{
+    auto config = loadConfigFromString(R"(
+[storage]
+[storage.main]
+dir = ["123"]
+
+[storage.azure]
+endpoint = "https://account.blob.core.windows.net"
+container = "container123"
+root = "root123"
+    )");
+
+    auto [global_capacity_quota, storage] = TiFlashStorageConfig::parseSettings(*config, log);
+    std::ignore = global_capacity_quota;
+
+    auto & azure = storage.azure_config;
+    ASSERT_EQ(azure.endpoint, "https://account.blob.core.windows.net");
+    ASSERT_EQ(azure.container, "container123");
+    ASSERT_EQ(azure.root, "root123/");
+    ASSERT_EQ(azure.auth, "managed_identity");
+    ASSERT_EQ(azure.azure_api_version, "2025-01-05");
+    ASSERT_EQ(azure.max_connections, 4096);
+    ASSERT_EQ(azure.connection_timeout_ms, 5000);
+    ASSERT_EQ(azure.request_timeout_ms, 30000);
+    ASSERT_FALSE(azure.isAzureEnabled());
+
+    azure.enable(/*check_requirements*/ true, log);
+    ASSERT_TRUE(azure.isAzureEnabled());
+}
+CATCH
+
+TEST_F(StorageConfigTest, AzureConfigSasRequiresToken)
+try
+{
+    auto config = loadConfigFromString(R"(
+[storage]
+[storage.main]
+dir = ["123"]
+
+[storage.azure]
+endpoint = "https://account.blob.core.windows.net"
+container = "container123"
+root = "root123"
+auth = "sas"
+    )");
+
+    auto [global_capacity_quota, storage] = TiFlashStorageConfig::parseSettings(*config, log);
+    std::ignore = global_capacity_quota;
+
+    auto & azure = storage.azure_config;
+    ASSERT_EQ(azure.auth, "sas");
+    ASSERT_TRUE(azure.sas_token.empty());
+
+    try
+    {
+        azure.enable(/*check_requirements*/ true, log);
+        FAIL() << "expected enable() to reject missing sas_token";
+    }
+    catch (DB::Exception & e)
+    {
+        ASSERT_TRUE(String(e.message()).contains("sas_token")) << e.message();
+    }
+}
+CATCH
+
+TEST_F(StorageConfigTest, RejectBothS3AndAzure)
+try
+{
+    auto config = loadConfigFromString(R"(
+[storage]
+[storage.main]
+dir = ["123"]
+
+[storage.s3]
+endpoint = "127.0.0.1:8080"
+bucket = "s3_bucket"
+root = "root123"
+
+[storage.azure]
+endpoint = "https://account.blob.core.windows.net"
+container = "container123"
+root = "root123"
+    )");
+
+    try
+    {
+        auto [global_capacity_quota, storage] = TiFlashStorageConfig::parseSettings(*config, log);
+        std::ignore = global_capacity_quota;
+        std::ignore = storage;
+        FAIL() << "expected parseSettings() to reject configuring both storage.s3 and storage.azure";
+    }
+    catch (DB::Exception & e)
+    {
+        ASSERT_TRUE(String(e.message()).contains("mutually exclusive")) << e.message();
+    }
+}
+CATCH
+
 TEST_F(StorageConfigTest, RemoteCacheConfig)
 try
 {

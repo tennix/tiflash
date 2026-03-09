@@ -20,6 +20,8 @@
 #include <IO/FileProvider/FileProvider.h>
 #include <Interpreters/Context.h>
 #include <Storages/DeltaMerge/Remote/DataStore/DataStoreS3.h>
+#include <Storages/AzureBlob/AzureClientFactory.h>
+#include <Storages/KVStore/TMTContext.h>
 #include <Storages/Page/V3/CheckpointFile/CPManifestFileReader.h>
 #include <Storages/Page/V3/CheckpointFile/CheckpointFiles.h>
 #include <Storages/Page/V3/PageEntryCheckpointInfo.h>
@@ -1351,6 +1353,44 @@ try
     ASSERT_FALSE(Poco::File(cp_dir1).exists()) << cp_dir1.getFileName();
     ASSERT_FALSE(Poco::File(cp_dir2).exists()) << cp_dir2.getFileName();
     ASSERT_TRUE(Poco::File(tmp_path + "/" + "not_checkpoint").exists()) << tmp_path;
+}
+CATCH
+
+TEST_F(UniversalPageStorageServiceCheckpointTest, RegisterCheckpointTaskWhenAzureEnabled)
+try
+{
+    S3::ClientFactory::instance().disable();
+    Azure::ClientFactory::instance().disable();
+    SCOPE_EXIT({
+        Azure::ClientFactory::instance().disable();
+        S3::ClientFactory::instance().enable();
+    });
+
+    StorageAzureBlobConfig cfg;
+    cfg.is_enabled = true;
+    cfg.endpoint = "https://account.blob.core.windows.net";
+    cfg.container = "container";
+    cfg.root = "root/";
+    cfg.auth = "managed_identity";
+    Azure::ClientFactory::instance().init(cfg, true);
+    Azure::ClientFactory::instance().enable(false, Logger::get());
+
+    auto path = getTemporaryPath();
+    auto delegator = std::make_shared<DB::tests::MockDiskDelegatorSingle>(path);
+    auto & global_context = DB::tests::TiFlashTestEnv::getGlobalContext();
+    auto service = UniversalPageStorageService::create(
+        global_context,
+        "test.azure.timer",
+        delegator,
+        PageStorageConfig{.blob_heavy_gc_valid_rate = 1.0});
+
+    global_context.getTMTContext().initS3GCManager(nullptr);
+
+    ASSERT_TRUE(static_cast<bool>(service->remote_checkpoint_handle));
+    ASSERT_NE(global_context.getTMTContext().getS3LockClient(), nullptr);
+    ASSERT_NE(global_context.getTMTContext().getRemoteGCManager(), nullptr);
+
+    service->shutdown();
 }
 CATCH
 

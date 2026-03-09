@@ -28,6 +28,7 @@
 #include <Storages/DeltaMerge/RowKeyRange.h>
 #include <Storages/DeltaMerge/Segment.h>
 #include <Storages/Page/PageDefinesBase.h>
+#include <Storages/Remote/RemotePath.h>
 
 #include <magic_enum.hpp>
 
@@ -101,7 +102,7 @@ RemotePb::RemoteSegment Serializer::serializeSegment(
         remote_file->set_meta_version(dt_file->metaVersion());
         auto * checkpoint_info = remote_file->mutable_checkpoint_info();
 #ifndef DBMS_PUBLIC_GTEST // Don't not check path in unittests.
-        RUNTIME_CHECK(startsWith(dt_file->path(), "s3://"), dt_file->path());
+        RUNTIME_CHECK(isRemotePath(dt_file->path()), dt_file->path());
 #endif
         checkpoint_info->set_data_file_id(dt_file->path()); // It should be a key to remote path
     }
