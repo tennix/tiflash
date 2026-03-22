@@ -15,6 +15,7 @@
 #pragma once
 
 #include <Core/Types.h>
+#include <Storages/S3/CheckpointManifestStore.h>
 #include <Storages/KVStore/Types.h>
 #include <Storages/S3/S3Common.h>
 #include <aws/core/utils/DateTime.h>
@@ -27,16 +28,14 @@
 
 namespace DB::S3
 {
-struct CheckpointManifestS3Object
-{
-    String key;
-    Aws::Utils::DateTime last_modification;
-};
+using CheckpointManifestS3Object = CheckpointManifestObject;
 
 class CheckpointManifestS3Set
 {
 public:
     static CheckpointManifestS3Set getFromS3(const S3::TiFlashS3Client & client, StoreID store_id);
+
+    static CheckpointManifestS3Set getFromStore(const ICheckpointManifestStore & store, StoreID store_id);
 
     static CheckpointManifestS3Set create(const std::vector<CheckpointManifestS3Object> & manifest_keys);
 

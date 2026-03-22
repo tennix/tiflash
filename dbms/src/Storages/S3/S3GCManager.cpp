@@ -26,11 +26,13 @@
 #include <Storages/Page/V3/CheckpointFile/CPManifestFileReader.h>
 #include <Storages/Page/V3/PageDirectory.h>
 #include <Storages/S3/CheckpointManifestS3Set.h>
+#include <Storages/S3/CheckpointManifestStore.h>
 #include <Storages/S3/Lifecycle.h>
 #include <Storages/S3/S3Common.h>
 #include <Storages/S3/S3Filename.h>
+#include <Storages/S3/S3GCListingOps.h>
+#include <Storages/S3/S3GCObjectOps.h>
 #include <Storages/S3/S3GCManager.h>
-#include <Storages/S3/S3RandomAccessFile.h>
 #include <TiDB/OwnerManager.h>
 #include <aws/core/utils/DateTime.h>
 #include <aws/s3/S3Client.h>
@@ -94,10 +96,16 @@ S3GCManager::S3GCManager(
     OwnerManagerPtr gc_owner_manager_,
     S3LockClientPtr lock_client_,
     DM::Remote::IDataStorePtr remote_data_store_,
-    S3GCConfig config_)
+    S3GCConfig config_,
+    CheckpointManifestStorePtr manifest_store_,
+    S3GCListingOpsPtr listing_ops_,
+    S3GCObjectOpsPtr object_ops_)
     : pd_client(std::move(pd_client_))
     , gc_owner_manager(std::move(gc_owner_manager_))
     , lock_client(std::move(lock_client_))
+    , manifest_store(std::move(manifest_store_))
+    , listing_ops(std::move(listing_ops_))
+    , object_ops(std::move(object_ops_))
     , remote_data_store(std::move(remote_data_store_))
     , shutdown_called(false)
     , config(config_)
@@ -228,13 +236,12 @@ void S3GCManager::runForStore(UInt64 gc_store_id, LoggerPtr slogger)
 {
     // get a timepoint at the begin, only remove objects that expired compare
     // to this timepoint
-    auto client = S3::ClientFactory::instance().sharedTiFlashClient();
     const Aws::Utils::DateTime gc_timepoint = Aws::Utils::DateTime::Now();
     LOG_INFO(slogger, "run gc, timepoint={}", gc_timepoint.ToGmtString(Aws::Utils::DateFormat::ISO_8601));
 
     Stopwatch watch;
     // Get the latest manifest
-    const auto manifests = CheckpointManifestS3Set::getFromS3(*client, gc_store_id);
+    const auto manifests = CheckpointManifestS3Set::getFromStore(*manifest_store, gc_store_id);
     if (manifests.empty())
     {
         LOG_INFO(slogger, "no manifest on this store, skip");
@@ -330,8 +337,7 @@ void S3GCManager::runForTombstoneStore(UInt64 gc_store_id, LoggerPtr slogger)
     GET_METRIC(tiflash_storage_s3_gc_seconds, type_clean_locks).Observe(gc_stats.duration_clean_locks);
 
     // clean all manifest objects
-    auto client = S3::ClientFactory::instance().sharedTiFlashClient();
-    const auto manifests = CheckpointManifestS3Set::getFromS3(*client, gc_store_id);
+    const auto manifests = CheckpointManifestS3Set::getFromStore(*manifest_store, gc_store_id);
     removeOutdatedManifest(manifests, nullptr, slogger);
     gc_stats.duration_clean_manifests = watch.elapsedMillisecondsFromLastTime() / 1000.0;
     GET_METRIC(tiflash_storage_s3_gc_seconds, type_clean_manifests).Observe(gc_stats.duration_clean_manifests);
@@ -369,10 +375,9 @@ void S3GCManager::cleanUnusedLocks(
     const Aws::Utils::DateTime & timepoint,
     const LoggerPtr & slogger)
 {
-    auto client = S3::ClientFactory::instance().sharedTiFlashClient();
     size_t keys_processed = 0;
     // All locks (even for different stores) share the same prefix, list the lock files under this prefix
-    S3::listPrefix(*client, scan_prefix, [&](const Aws::S3::Model::Object & object) {
+    listing_ops->listObjects(scan_prefix, [&](const S3GCListedObject & object) {
         if (shutdown_called)
         {
             LOG_INFO(slogger, "shutting down, break, keys_processed={}", keys_processed);
@@ -383,7 +388,7 @@ void S3GCManager::cleanUnusedLocks(
         keys_processed += 1;
         do
         {
-            const auto & lock_key = object.GetKey();
+            const auto & lock_key = object.key;
             LOG_TRACE(slogger, "lock_key={}", lock_key);
             const auto lock_filename_view = S3FilenameView::fromKey(lock_key);
             RUNTIME_CHECK(lock_filename_view.isLockFile(), lock_key);
@@ -422,8 +427,7 @@ void S3GCManager::cleanOneLock(
     auto sub_logger = slogger->getChild(fmt::format("remove_key={}", unlocked_datafile_key));
 
     // delete S3 lock file
-    auto client = S3::ClientFactory::instance().sharedTiFlashClient();
-    deleteObject(*client, lock_key);
+    object_ops->deleteObject(lock_key);
     const auto elapsed_remove_lock = watch.elapsedMillisecondsFromLastTime() / 1000.0;
 
     // TODO: If `lock_key` is the only lock to datafile and GCManager crashes
@@ -431,7 +435,7 @@ void S3GCManager::cleanOneLock(
     //       datafile is not able to be cleaned.
     //       Need another logic to cover this corner case.
 
-    const auto delmark_object_info = S3::tryGetObjectInfo(*client, unlocked_datafile_delmark_key);
+    const auto delmark_object_info = object_ops->tryGetObjectInfo(unlocked_datafile_delmark_key);
     const auto elapsed_try_get_delmark = watch.elapsedMillisecondsFromLastTime() / 1000.0;
     double elapsed_try_mark_delete = 0.0;
     double elapsed_lifecycle_mark_delete = 0.0;
@@ -575,8 +579,7 @@ void S3GCManager::removeDataFileIfDelmarkExpired(
     // error when the key is not exist
     physicalRemoveDataFile(datafile_key, sub_logger);
 
-    auto client = S3::ClientFactory::instance().sharedTiFlashClient();
-    deleteObject(*client, delmark_key);
+    object_ops->deleteObject(delmark_key);
     LOG_INFO(sub_logger, "datafile delmark deleted, key={}", delmark_key);
 }
 
@@ -589,9 +592,8 @@ void S3GCManager::tryCleanExpiredDataFiles(
     // the keys by prefix, and if there is an expired delmark, then try to remove
     // its correspond StableFile or CheckpointDataFile.
     const auto prefix = S3Filename::fromStoreId(gc_store_id).toDataPrefix();
-    auto client = S3::ClientFactory::instance().sharedTiFlashClient();
     size_t keys_processed = 0;
-    S3::listPrefix(*client, prefix, [&](const Aws::S3::Model::Object & object) {
+    listing_ops->listObjects(prefix, [&](const S3GCListedObject & object) {
         if (shutdown_called)
         {
             LOG_INFO(slogger, "shutting down, break, keys_processed={}", keys_processed);
@@ -600,8 +602,8 @@ void S3GCManager::tryCleanExpiredDataFiles(
         }
 
         keys_processed += 1;
-        const auto & delmark_key = object.GetKey();
-        LOG_TRACE(slogger, "key={}", object.GetKey());
+        const auto & delmark_key = object.key;
+        LOG_TRACE(slogger, "key={}", object.key);
         const auto filename_view = S3FilenameView::fromKey(delmark_key);
         // Only remove the data file with expired delmark
         if (!filename_view.isDelMark())
@@ -613,7 +615,7 @@ void S3GCManager::tryCleanExpiredDataFiles(
         const auto datafile_key = filename_view.asDataFile().toFullKey();
         auto sub_logger
             = slogger->getChild(fmt::format("keys_processed={} remove_key={}", keys_processed, datafile_key));
-        removeDataFileIfDelmarkExpired(datafile_key, delmark_key, timepoint, object.GetLastModified(), sub_logger);
+        removeDataFileIfDelmarkExpired(datafile_key, delmark_key, timepoint, object.last_modification, sub_logger);
         return PageResult{.num_keys = 1, .more = true};
     });
     LOG_INFO(slogger, "tryCleanExpiredDataFiles done, total_keys_processed={}", keys_processed);
@@ -625,11 +627,10 @@ void S3GCManager::lifecycleMarkDataFileDeleted(const String & datafile_key, cons
 
     auto view = S3FilenameView::fromKey(datafile_key);
     RUNTIME_CHECK(view.isDataFile(), magic_enum::enum_name(view.type), datafile_key);
-    auto client = S3::ClientFactory::instance().sharedTiFlashClient();
     if (!view.isDMFile())
     {
         // CheckpointDataFile is a single object, add tagging for it and update its mtime
-        rewriteObjectWithTagging(*client, datafile_key, String(TaggingObjectIsDeleted));
+        object_ops->rewriteObjectWithTagging(datafile_key, TaggingObjectIsDeleted);
         LOG_INFO(sub_logger, "datafile deleted by lifecycle tagging");
     }
     else
@@ -640,8 +641,8 @@ void S3GCManager::lifecycleMarkDataFileDeleted(const String & datafile_key, cons
         // TODO: If GCManager unexpectedly exit in the middle, it will leave some broken
         //       sub file for DMFile, try clean them later.
         std::vector<String> sub_keys;
-        S3::listPrefix(*client, datafile_key + "/", [&sub_keys](const Aws::S3::Model::Object & object) {
-            sub_keys.emplace_back(object.GetKey());
+        listing_ops->listObjects(datafile_key + "/", [&sub_keys](const S3GCListedObject & object) {
+            sub_keys.emplace_back(object.key);
             return PageResult{.num_keys = 1, .more = true};
         });
         // set tagging for all subkeys in parallel
@@ -663,11 +664,10 @@ void S3GCManager::physicalRemoveDataFile(const String & datafile_key, const Logg
 
     auto view = S3FilenameView::fromKey(datafile_key);
     RUNTIME_CHECK(view.isDataFile(), magic_enum::enum_name(view.type), datafile_key);
-    auto client = S3::ClientFactory::instance().sharedTiFlashClient();
     if (!view.isDMFile())
     {
         // CheckpointDataFile is a single object, remove it.
-        deleteObject(*client, datafile_key);
+        object_ops->deleteObject(datafile_key);
         LOG_INFO(sub_logger, "datafile deleted");
     }
     else
@@ -677,10 +677,9 @@ void S3GCManager::physicalRemoveDataFile(const String & datafile_key, const Logg
         // only the sub objects of given key of this DMFile.
         // TODO: If GCManager unexpectedly exit in the middle, it will leave some broken
         //       sub file for DMFile, try clean them later.
-        std::vector<String> sub_keys;
-        S3::listPrefix(*client, datafile_key + "/", [&client, &sub_logger](const Aws::S3::Model::Object & object) {
-            const auto & sub_key = object.GetKey();
-            deleteObject(*client, sub_key);
+        listing_ops->listObjects(datafile_key + "/", [this, &sub_logger](const S3GCListedObject & object) {
+            const auto & sub_key = object.key;
+            object_ops->deleteObject(sub_key);
             LOG_INFO(sub_logger, "datafile deleted, sub_key={}", sub_key);
             return PageResult{.num_keys = 1, .more = true};
         });
@@ -688,14 +687,13 @@ void S3GCManager::physicalRemoveDataFile(const String & datafile_key, const Logg
     }
 }
 
-void S3GCManager::verifyLocks(const std::unordered_set<String> & valid_lock_files, const LoggerPtr & slogger)
+void S3GCManager::verifyLocks(const std::unordered_set<String> & valid_lock_files, const LoggerPtr & slogger) const
 {
     for (const auto & lock_key : valid_lock_files)
     {
         const auto lock_view = S3FilenameView::fromKey(lock_key);
         RUNTIME_CHECK(lock_view.isLockFile(), lock_key, magic_enum::enum_name(lock_view.type));
         const auto data_file_view = lock_view.asDataFile();
-        auto client = S3::ClientFactory::instance().sharedTiFlashClient();
         String data_file_check_key;
         if (!data_file_view.isDMFile())
         {
@@ -706,7 +704,7 @@ void S3GCManager::verifyLocks(const std::unordered_set<String> & valid_lock_file
             data_file_check_key = data_file_view.toFullKey() + "/meta";
         }
         LOG_INFO(slogger, "Checking consistency, lock_key={} data_file_key={}", lock_key, data_file_check_key);
-        auto object_info = S3::tryGetObjectInfo(*client, data_file_check_key);
+        auto object_info = object_ops->tryGetObjectInfo(data_file_check_key);
         RUNTIME_ASSERT(
             object_info.exist,
             slogger,
@@ -717,60 +715,16 @@ void S3GCManager::verifyLocks(const std::unordered_set<String> & valid_lock_file
     LOG_INFO(slogger, "All valid lock consistency check passed, num_locks={}", valid_lock_files.size());
 }
 
-std::vector<UInt64> S3GCManager::getAllStoreIds()
+std::vector<UInt64> S3GCManager::getAllStoreIds() const
 {
-    std::vector<UInt64> all_store_ids;
-    // The store key are "s${store_id}/", we need setting delimiter "/" to get the
-    // common prefixes result.
-    // Reference: https://docs.aws.amazon.com/AmazonS3/latest/userguide/using-prefixes.html
-    auto client = S3::ClientFactory::instance().sharedTiFlashClient();
-    S3::listPrefixWithDelimiter(
-        *client,
-        /*prefix*/ S3Filename::allStorePrefix(),
-        /*delimiter*/ "/",
-        [&all_store_ids](const Aws::S3::Model::CommonPrefix & prefix) {
-            const auto filename_view = S3FilenameView::fromStoreKeyPrefix(prefix.GetPrefix());
-            RUNTIME_CHECK(filename_view.type == S3FilenameType::StorePrefix, prefix.GetPrefix());
-            all_store_ids.emplace_back(filename_view.store_id);
-            return PageResult{.num_keys = 1, .more = true};
-        });
-
-    return all_store_ids;
+    return listing_ops->listStoreIds();
 }
 
 std::unordered_set<String> S3GCManager::getValidLocksFromManifest(
     const Strings & manifest_keys,
-    const LoggerPtr & store_logger)
+    const LoggerPtr & store_logger) const
 {
-    // parse lock from manifest
-    std::unordered_set<String> locks;
-    PS::V3::CheckpointProto::StringsInternMap strings_cache;
-    using ManifestReader = DB::PS::V3::CPManifestFileReader;
-    for (const auto & manifest_key : manifest_keys)
-    {
-        LOG_INFO(store_logger, "Reading manifest, key={}", manifest_key);
-        auto manifest_file = S3RandomAccessFile::create(manifest_key);
-        auto reader = ManifestReader::create(ManifestReader::Options{.plain_file = manifest_file});
-        auto mf_prefix = reader->readPrefix();
-
-        while (true)
-        {
-            // TODO: calculate the valid size of each CheckpointDataFile in the manifest
-            auto part_edit = reader->readEdits(strings_cache);
-            if (!part_edit)
-                break;
-        }
-
-        while (true)
-        {
-            auto part_locks = reader->readLocks();
-            if (!part_locks)
-                break;
-            locks.merge(part_locks.value());
-        }
-    }
-
-    return locks;
+    return manifest_store->readLocksFromManifests(manifest_keys, store_logger);
 }
 
 void S3GCManager::removeOutdatedManifest(
@@ -778,13 +732,12 @@ void S3GCManager::removeOutdatedManifest(
     const Aws::Utils::DateTime * const timepoint,
     const LoggerPtr & slogger) const
 {
-    auto client = S3::ClientFactory::instance().sharedTiFlashClient();
     if (timepoint == nullptr)
     {
         for (const auto & mf : manifests.objects())
         {
             // store is tombstone, remove all manifests
-            deleteObject(*client, mf.second.key);
+            manifest_store->deleteManifest(mf.second.key);
             LOG_INFO(
                 slogger,
                 "remove outdated manifest because store is tombstone, key={} mtime={}",
@@ -801,7 +754,7 @@ void S3GCManager::removeOutdatedManifest(
     for (const auto & mf : outdated_mfs)
     {
         // expired manifest, remove
-        deleteObject(*client, mf.key);
+        manifest_store->deleteManifest(mf.key);
         LOG_INFO(
             slogger,
             "remove outdated manifest, key={} mtime={}",
@@ -839,12 +792,10 @@ S3StorageSummary S3GCManager::getS3StorageSummary(std::vector<StoreID> store_ids
 
 S3StoreStorageSummary S3GCManager::getStoreStorageSummary(StoreID store_id)
 {
-    auto client = S3::ClientFactory::instance().sharedTiFlashClient();
-
     Stopwatch watch;
     S3StoreStorageSummary summary{
         .store_id = store_id,
-        .manifests = CheckpointManifestS3Set::getFromS3(*client, store_id),
+        .manifests = CheckpointManifestS3Set::getFromStore(*manifest_store, store_id),
     };
 
     const auto prefix = S3Filename::fromStoreId(store_id).toDataPrefix();
@@ -857,8 +808,8 @@ S3StoreStorageSummary S3GCManager::getStoreStorageSummary(StoreID store_id)
     size_t num_processed_keys = 0;
     String last_dtfile_key;
     size_t num_dtfile_keys_for_last_dtfile = 0;
-    S3::listPrefix(*client, prefix, [&](const Aws::S3::Model::Object & object) {
-        const auto & key = object.GetKey();
+    listing_ops->listObjects(prefix, [&](const S3GCListedObject & object) {
+        const auto & key = object.key;
         const auto view = S3FilenameView::fromKey(key);
         if (watch.elapsedSeconds() - last_elapsed > log_interval_seconds)
         {
@@ -875,7 +826,7 @@ S3StoreStorageSummary S3GCManager::getStoreStorageSummary(StoreID store_id)
             log,
             "getS3StorageSummary store_id={} key={} type={} isDMFile={} data_subpath={} processed_keys={}",
             store_id,
-            object.GetKey(),
+            object.key,
             magic_enum::enum_name(view.type),
             view.isDMFile(),
             view.data_subpath,
@@ -914,12 +865,12 @@ S3StoreStorageSummary S3GCManager::getStoreStorageSummary(StoreID store_id)
                 }
                 num_dtfile_keys_for_last_dtfile += 1;
                 summary.dt_file.num_keys += 1;
-                summary.dt_file.bytes += object.GetSize();
+                summary.dt_file.bytes += object.size;
             }
             else
             {
                 summary.data_file.num += 1;
-                summary.data_file.bytes += object.GetSize();
+                summary.data_file.bytes += object.size;
             }
         }
         else if (view.isDelMark())

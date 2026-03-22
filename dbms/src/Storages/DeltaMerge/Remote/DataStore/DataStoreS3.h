@@ -15,6 +15,7 @@
 #pragma once
 
 #include <Storages/DeltaMerge/Remote/DataStore/DataStore.h>
+#include <Storages/DeltaMerge/Remote/DataStore/ObjectStorage.h>
 #include <Storages/KVStore/Types.h>
 
 namespace DB::DM::Remote
@@ -22,10 +23,9 @@ namespace DB::DM::Remote
 class DataStoreS3 final : public IDataStore
 {
 public:
-    explicit DataStoreS3(const FileProviderPtr & file_provider_)
-        : file_provider(file_provider_)
-        , log(Logger::get("DataStoreS3"))
-    {}
+    explicit DataStoreS3(const FileProviderPtr & file_provider_);
+
+    DataStoreS3(const FileProviderPtr & file_provider_, IObjectStoragePtr object_storage_);
 
     ~DataStoreS3() override = default;
 
@@ -78,6 +78,7 @@ public:
         const String & local_dir);
 
     FileProviderPtr file_provider;
+    IObjectStoragePtr object_storage;
     const LoggerPtr log;
 };
 

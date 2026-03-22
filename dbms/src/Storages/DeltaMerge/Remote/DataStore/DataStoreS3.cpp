@@ -17,11 +17,10 @@
 #include <IO/IOThreadPools.h>
 #include <Poco/File.h>
 #include <Storages/DeltaMerge/Remote/DataStore/DataStore.h>
+#include <Storages/DeltaMerge/Remote/DataStore/ObjectStorageS3.h>
 #include <Storages/DeltaMerge/Remote/DataStore/DataStoreS3.h>
 #include <Storages/KVStore/Types.h>
-#include <Storages/S3/S3Common.h>
 #include <Storages/S3/S3Filename.h>
-#include <aws/core/utils/DateTime.h>
 #include <common/logger_useful.h>
 
 #include <future>
@@ -29,6 +28,16 @@
 
 namespace DB::DM::Remote
 {
+DataStoreS3::DataStoreS3(const FileProviderPtr & file_provider_)
+    : DataStoreS3(file_provider_, std::make_shared<S3ObjectStorage>())
+{}
+
+DataStoreS3::DataStoreS3(const FileProviderPtr & file_provider_, IObjectStoragePtr object_storage_)
+    : file_provider(file_provider_)
+    , object_storage(std::move(object_storage_))
+    , log(Logger::get("DataStoreS3"))
+{}
+
 void DataStoreS3::putDMFile(DMFilePtr local_dmfile, const S3::DMFileOID & oid, bool remove_local)
 {
     Stopwatch sw;
@@ -68,8 +77,6 @@ void DataStoreS3::putDMFileLocalFiles(
         remote_dir,
         local_files);
 
-    auto s3_client = S3::ClientFactory::instance().sharedTiFlashClient();
-
     // First, upload non-meta files.
     IOPoolHelper::FutureContainer upload_results(log, local_files.size());
     for (const auto & fname : local_files)
@@ -82,12 +89,12 @@ void DataStoreS3::putDMFileLocalFiles(
         auto encryption_path = EncryptionPath(local_dir, fname, oid.keyspace_id);
         // Capture shared resources by value in tasks to avoid dangling references on early errors.
         auto task = std::make_shared<std::packaged_task<void()>>( //
-            [s3_client,
+            [object_storage = this->object_storage,
              provider = file_provider,
              local_fname = std::move(local_fname),
              remote_fname = std::move(remote_fname),
              encryption_path = std::move(encryption_path)]() -> void {
-                S3::uploadFile(*s3_client, local_fname, remote_fname, encryption_path, provider);
+                object_storage->uploadFile(local_fname, remote_fname, encryption_path, provider);
             });
         upload_results.add(task->get_future());
         DataStoreS3Pool::get().scheduleOrThrowOnError([task]() { (*task)(); });
@@ -108,12 +115,12 @@ void DataStoreS3::putDMFileLocalFiles(
         auto encryption_path = EncryptionPath(local_dir, fname, oid.keyspace_id);
         // Capture shared resources by value in tasks to avoid dangling references on early errors.
         auto task = std::make_shared<std::packaged_task<void()>>( //
-            [s3_client,
+            [object_storage = this->object_storage,
              provider = file_provider,
              local_fname = std::move(local_fname),
              remote_fname = std::move(remote_fname),
              encryption_path = std::move(encryption_path)]() {
-                S3::uploadFile(*s3_client, local_fname, remote_fname, encryption_path, provider);
+                object_storage->uploadFile(local_fname, remote_fname, encryption_path, provider);
             });
         meta_upload_results.add(task->get_future());
         DataStoreS3Pool::get().scheduleOrThrowOnError([task]() { (*task)(); });
@@ -129,8 +136,6 @@ bool DataStoreS3::putCheckpointFiles(
     StoreID store_id,
     UInt64 upload_seq)
 {
-    auto s3_client = S3::ClientFactory::instance().sharedTiFlashClient();
-
     /// First upload all CheckpointData files and their locks,
     /// then upload the CheckpointManifest to make the files within
     /// `upload_seq` public to S3GCManager.
@@ -147,14 +152,14 @@ bool DataStoreS3::putCheckpointFiles(
         auto encryption_path = EncryptionPath(local_datafile, "", NullspaceID);
         // Capture by value to avoid dangling references.
         auto task = std::make_shared<std::packaged_task<void()>>( //
-            [s3_client,
+            [object_storage = this->object_storage,
              provider = file_provider,
              local_datafile = std::move(local_datafile),
              remote_key = std::move(remote_key),
              lock_key = std::move(lock_key),
              encryption_path = std::move(encryption_path)] {
-                S3::uploadFile(*s3_client, local_datafile, remote_key, encryption_path, provider);
-                S3::uploadEmptyFile(*s3_client, lock_key);
+                object_storage->uploadFile(local_datafile, remote_key, encryption_path, provider);
+                object_storage->uploadEmptyFile(lock_key, "");
             });
         upload_results.add(task->get_future());
         DataStoreS3Pool::get().scheduleOrThrowOnError([task] { (*task)(); });
@@ -163,8 +168,7 @@ bool DataStoreS3::putCheckpointFiles(
 
     // upload manifest after all CheckpointData uploaded
     auto s3key = S3::S3Filename::newCheckpointManifest(store_id, upload_seq);
-    S3::uploadFile(
-        *s3_client,
+    object_storage->uploadFile(
         local_files.manifest_file,
         s3key.toFullKey(),
         EncryptionPath(local_files.manifest_file, "", NullspaceID),
@@ -176,25 +180,23 @@ bool DataStoreS3::putCheckpointFiles(
 std::unordered_map<String, IDataStore::DataFileInfo> DataStoreS3::getDataFilesInfo(
     const std::unordered_set<String> & lock_keys)
 {
-    auto s3_client = S3::ClientFactory::instance().sharedTiFlashClient();
-
     std::vector<std::future<std::tuple<String, DataFileInfo>>> actual_sizes;
     for (const auto & lock_key : lock_keys)
     {
         auto task = std::make_shared<std::packaged_task<std::tuple<String, DataFileInfo>()>>(
-            [s3_client, lock_key = lock_key, log = this->log]() noexcept {
+            [object_storage = this->object_storage, lock_key = lock_key, log = this->log]() noexcept {
                 auto key_view = S3::S3FilenameView::fromKey(lock_key);
                 auto datafile_key = key_view.asDataFile().toFullKey();
                 try
                 {
-                    auto object_info = S3::tryGetObjectInfo(*s3_client, datafile_key);
+                    auto object_info = object_storage->tryGetObjectInfo(datafile_key);
                     if (object_info.exist && object_info.size >= 0)
                     {
                         return std::make_tuple(
                             lock_key,
                             DataFileInfo{
                                 .size = object_info.size,
-                                .mtime = object_info.last_modification_time.UnderlyingTimestamp(),
+                                .mtime = object_info.last_modification_time,
                             });
                     }
                     // else fallback
@@ -232,7 +234,7 @@ void DataStoreS3::copyToLocal(
     const std::vector<String> & target_short_fnames,
     const String & local_dir)
 {
-    auto s3_client = S3::ClientFactory::instance().sharedTiFlashClient();
+    auto object_storage = std::make_shared<S3ObjectStorage>();
     const auto remote_dir = S3::S3Filename::fromDMFileOID(remote_oid).toFullKey();
     IOPoolHelper::FutureContainer results(Logger::get("DataStoreS3"), target_short_fnames.size());
     for (const auto & fname : target_short_fnames)
@@ -240,9 +242,9 @@ void DataStoreS3::copyToLocal(
         auto remote_fname = fmt::format("{}/{}", remote_dir, fname);
         auto local_fname = fmt::format("{}/{}", local_dir, fname);
         auto task = std::make_shared<std::packaged_task<void()>>( //
-            [s3_client, local_fname = std::move(local_fname), remote_fname = std::move(remote_fname)]() {
+            [object_storage, local_fname = std::move(local_fname), remote_fname = std::move(remote_fname)]() {
                 auto tmp_fname = fmt::format("{}.tmp", local_fname);
-                S3::downloadFile(*s3_client, tmp_fname, remote_fname);
+                object_storage->downloadFile(tmp_fname, remote_fname);
                 Poco::File(tmp_fname).renameTo(local_fname);
             });
         results.add(task->get_future());
@@ -253,13 +255,12 @@ void DataStoreS3::copyToLocal(
 
 void DataStoreS3::setTaggingsForKeys(const std::vector<String> & keys, std::string_view tagging)
 {
-    auto s3_client = S3::ClientFactory::instance().sharedTiFlashClient();
     IOPoolHelper::FutureContainer results(log, keys.size());
     for (const auto & k : keys)
     {
         auto task = std::make_shared<std::packaged_task<void()>>( //
-            [s3_client, tagging_str = String(tagging), key = k] {
-                rewriteObjectWithTagging(*s3_client, key, tagging_str);
+            [object_storage = this->object_storage, tagging_str = String(tagging), key = k] {
+                object_storage->rewriteObjectWithTagging(key, tagging_str);
             });
         results.add(task->get_future());
         DataStoreS3Pool::get().scheduleOrThrowOnError([task] { (*task)(); });

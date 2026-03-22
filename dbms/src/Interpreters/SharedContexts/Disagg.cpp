@@ -14,6 +14,7 @@
 
 #include <Interpreters/Context.h>
 #include <Interpreters/SharedContexts/Disagg.h>
+#include <Storages/DeltaMerge/Remote/DataStore/ObjectStorageS3.h>
 #include <Storages/DeltaMerge/Remote/DataStore/DataStoreS3.h>
 #include <Storages/DeltaMerge/Remote/RNLocalPageCache.h>
 #include <Storages/DeltaMerge/Remote/RNMVCCIndexCache.h>
@@ -117,7 +118,9 @@ void SharedContextDisagg::initRemoteDataStore(const FileProviderPtr & file_provi
         return;
 
     // Now only S3 data store is supported
-    remote_data_store = std::make_shared<DM::Remote::DataStoreS3>(file_provider);
+    remote_data_store = std::make_shared<DM::Remote::DataStoreS3>(
+        file_provider,
+        std::make_shared<DM::Remote::S3ObjectStorage>());
 }
 
 void SharedContextDisagg::initFastAddPeerContext(UInt64 fap_concur)

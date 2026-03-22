@@ -14,6 +14,7 @@
 
 #include <Common/Exception.h>
 #include <Storages/S3/CheckpointManifestS3Set.h>
+#include <Storages/S3/CheckpointManifestStore.h>
 #include <Storages/S3/S3Filename.h>
 
 #include <unordered_set>
@@ -22,18 +23,45 @@ namespace DB::S3
 {
 CheckpointManifestS3Set CheckpointManifestS3Set::getFromS3(const S3::TiFlashS3Client & client, StoreID store_id)
 {
-    const auto manifest_prefix = S3::S3Filename::fromStoreId(store_id).toManifestPrefix();
+    class ClientBackedManifestStore final : public ICheckpointManifestStore
+    {
+    public:
+        explicit ClientBackedManifestStore(const S3::TiFlashS3Client & client_)
+            : client(client_)
+        {}
 
-    std::vector<CheckpointManifestS3Object> manifests;
+        std::vector<CheckpointManifestObject> listManifests(StoreID store_id) const override
+        {
+            const auto manifest_prefix = S3::S3Filename::fromStoreId(store_id).toManifestPrefix();
+            std::vector<CheckpointManifestObject> manifests;
+            S3::listPrefix(client, manifest_prefix, [&](const Aws::S3::Model::Object & object) {
+                manifests.emplace_back(CheckpointManifestObject{object.GetKey(), object.GetLastModified()});
+                return DB::S3::PageResult{.num_keys = 1, .more = true};
+            });
+            return manifests;
+        }
 
-    S3::listPrefix(client, manifest_prefix, [&](const Aws::S3::Model::Object & object) {
-        const auto & mf_key = object.GetKey();
-        // also store the object.GetLastModified() for removing
-        // outdated manifest objects
-        manifests.emplace_back(CheckpointManifestS3Object{mf_key, object.GetLastModified()});
-        return DB::S3::PageResult{.num_keys = 1, .more = true};
-    });
-    return CheckpointManifestS3Set::create(manifests);
+        std::unordered_set<String> readLocksFromManifests(const Strings &, const LoggerPtr &) const override
+        {
+            RUNTIME_CHECK_MSG(false, "ClientBackedManifestStore does not support reading manifest locks");
+        }
+
+        void deleteManifest(const String &) const override
+        {
+            RUNTIME_CHECK_MSG(false, "ClientBackedManifestStore does not support deleting manifests");
+        }
+
+    private:
+        const S3::TiFlashS3Client & client;
+    };
+
+    ClientBackedManifestStore store(client);
+    return getFromStore(store, store_id);
+}
+
+CheckpointManifestS3Set CheckpointManifestS3Set::getFromStore(const ICheckpointManifestStore & store, StoreID store_id)
+{
+    return CheckpointManifestS3Set::create(store.listManifests(store_id));
 }
 
 CheckpointManifestS3Set CheckpointManifestS3Set::create(const std::vector<CheckpointManifestS3Object> & manifest_keys)

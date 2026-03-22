@@ -18,6 +18,9 @@
 #include <Storages/BackgroundProcessingPool.h>
 #include <Storages/DeltaMerge/Remote/DataStore/DataStore_fwd.h>
 #include <Storages/S3/CheckpointManifestS3Set.h>
+#include <Storages/S3/CheckpointManifestStore.h>
+#include <Storages/S3/S3GCListingOps.h>
+#include <Storages/S3/S3GCObjectOps.h>
 #include <Storages/S3/S3Common.h>
 #include <common/types.h>
 #include <fmt/format.h>
@@ -138,7 +141,10 @@ public:
         OwnerManagerPtr gc_owner_manager_,
         S3LockClientPtr lock_client_,
         DM::Remote::IDataStorePtr remote_data_store_,
-        S3GCConfig config_);
+        S3GCConfig config_,
+        CheckpointManifestStorePtr manifest_store_ = std::make_shared<S3CheckpointManifestStore>(),
+        S3GCListingOpsPtr listing_ops_ = std::make_shared<S3GCListingOps>(),
+        S3GCObjectOpsPtr object_ops_ = std::make_shared<S3GCObjectOps>());
 
     ~S3GCManager() = default;
 
@@ -183,13 +189,13 @@ public:
     void lifecycleMarkDataFileDeleted(const String & datafile_key, const LoggerPtr & sub_logger);
     void physicalRemoveDataFile(const String & datafile_key, const LoggerPtr & sub_logger) const;
 
-    static void verifyLocks(const std::unordered_set<String> & valid_lock_files, const LoggerPtr & slogger);
+    void verifyLocks(const std::unordered_set<String> & valid_lock_files, const LoggerPtr & slogger) const;
 
-    static std::vector<UInt64> getAllStoreIds();
+    std::vector<UInt64> getAllStoreIds() const;
 
-    static std::unordered_set<String> getValidLocksFromManifest(
+    std::unordered_set<String> getValidLocksFromManifest(
         const Strings & manifest_keys,
-        const LoggerPtr & store_logger);
+        const LoggerPtr & store_logger) const;
 
     void removeOutdatedManifest(
         const CheckpointManifestS3Set & manifests,
@@ -201,6 +207,9 @@ private:
 
     const OwnerManagerPtr gc_owner_manager;
     const S3LockClientPtr lock_client;
+    const CheckpointManifestStorePtr manifest_store;
+    const S3GCListingOpsPtr listing_ops;
+    const S3GCObjectOpsPtr object_ops;
 
     DM::Remote::IDataStorePtr remote_data_store;
 
